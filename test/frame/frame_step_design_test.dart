@@ -9,7 +9,7 @@ import 'package:z_image_editor/z_image_editor.dart';
 import '../helpers.dart';
 import 'frame_crop_view_test.dart' show FakeDetector, FakeEnhancer, rect;
 
-/// The approved Monogram look, as the app passes it.
+/// An example host-app look.
 const designTheme = ZImageEditorTheme(
   backgroundColor: Color(0xFF1C1A1A),
   panelColor: Color(0xFF1C1A1A),

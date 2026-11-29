@@ -610,7 +610,7 @@ The current shape is `shapeOverrides[base ?? -1] ?? candidates[base].shape`.
 `FrameCropResult.shape` / `shapeOverrides` restore the step on "‹ Frame",
 and a changed shape counts as a changed outline.
 
-Transparency survives the upload in the Monogram app (checked on
+Transparency survives the upload in a host app (checked on
 2026-11-25): the editor saves PNG (`ImageOutputFormat.auto`), the app
 re-encodes large photos to WebP (alpha kept), the API stores the uploaded
 bytes unchanged (SkiaSharp only reads the dimensions) and imgproxy serves

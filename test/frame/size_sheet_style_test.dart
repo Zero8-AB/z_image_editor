@@ -4,10 +4,9 @@ import 'package:z_image_editor/z_image_editor.dart';
 
 import 'size_sheet_test.dart' show pumpSheet, tapVisible;
 
-/// The app's form look (rose fields, falu text and selection), as the
-/// Monogram app sets it.
+/// An example host-app form look (rose fields, accent text and selection).
 const rose = Color(0xFFFCD6D7);
-const falu = Color(0xFFB63B3B);
+const accent = Color(0xFFB63B3B);
 const charcoal = Color(0xFF282525);
 const light = Color(0xFFFCFCFC);
 const helper = Color(0xFF6F6767);
@@ -15,14 +14,14 @@ const helper = Color(0xFF6F6767);
 const roseTheme = ZImageEditorTheme(
   fontFamily: 'Jost',
   sizeFieldColor: rose,
-  sizeFieldTextColor: falu,
-  sizeFieldFocusColor: falu,
-  sizeFieldEstimatedColor: falu,
+  sizeFieldTextColor: accent,
+  sizeFieldFocusColor: accent,
+  sizeFieldEstimatedColor: accent,
   sizeLabelColor: charcoal,
   sizeHelperColor: helper,
   sizeOptionColor: rose,
-  sizeOptionTextColor: falu,
-  sizeOptionSelectedColor: falu,
+  sizeOptionTextColor: accent,
+  sizeOptionSelectedColor: accent,
   sizeOptionSelectedTextColor: light,
   sizeOptionBestFitColor: rose,
 );
@@ -76,7 +75,7 @@ void main() {
             findsOneWidget);
       });
 
-      testWidgets('fields: rose, 48 px, falu 18, 16 px apart, no idle border',
+      testWidgets('fields: rose, 48 px, accent 18, 16 px apart, no idle border',
           (tester) async {
         await pumpSheet(tester, size, theme: roseTheme);
         for (final name in ['height', 'width', 'depth']) {
@@ -91,7 +90,7 @@ void main() {
               .widget<TextField>(find.byKey(Key('z_size_field_$name')))
               .style!;
           expect(st.fontSize, 18);
-          expect(st.color, falu);
+          expect(st.color, accent);
         }
         final h = tester.getRect(box('height'));
         final w = tester.getRect(box('width'));
@@ -106,7 +105,7 @@ void main() {
       });
 
       testWidgets(
-          'estimated depth: 2 px dashed falu; focus: 2 px solid falu; '
+          'estimated depth: 2 px dashed accent; focus: 2 px solid accent; '
           'the field keeps its size', (tester) async {
         await pumpSheet(tester, size, theme: roseTheme);
         final paintBox = tester.widget<CustomPaint>(box('depth'));
@@ -114,7 +113,8 @@ void main() {
         expect(
             tester.renderObject(box('depth')),
             paints
-              ..path(color: falu, strokeWidth: 2, style: PaintingStyle.stroke));
+              ..path(
+                  color: accent, strokeWidth: 2, style: PaintingStyle.stroke));
         // Typed values have no dashes.
         expect(tester.widget<CustomPaint>(box('height')).foregroundPainter,
             isNull);
@@ -123,19 +123,19 @@ void main() {
         expect(
             tester.widget<CustomPaint>(box('depth')).foregroundPainter, isNull);
         final b = (fieldDecoration(tester, 'depth').border! as Border).top;
-        expect(b.color, falu);
+        expect(b.color, accent);
         expect(b.width, 2);
         expect(b.style, BorderStyle.solid);
         expect(tester.getSize(box('depth')), before);
         await tapVisible(tester, find.byKey(const Key('z_size_field_height')));
         expect((fieldDecoration(tester, 'height').border! as Border).top.color,
-            falu);
+            accent);
         expect((fieldDecoration(tester, 'depth').border! as Border).top.color,
             rose);
       });
 
       testWidgets(
-          'common sizes: 48 px, Jost 16; rose / falu, selected falu / '
+          'common sizes: 48 px, Jost 16; rose / accent, selected accent / '
           'light with a rose "Best fit"; same border both ways',
           (tester) async {
         await pumpSheet(tester, size, theme: roseTheme);
@@ -145,12 +145,12 @@ void main() {
         expect(tester.getSize(find.byKey(other)).height, 48);
         final ds = optionDecoration(tester, sel);
         final du = optionDecoration(tester, other);
-        expect(ds.color, falu);
+        expect(ds.color, accent);
         expect(du.color, rose);
         expect(
             (ds.border! as Border).top.width, (du.border! as Border).top.width);
         expect(textColorIn(tester, sel, '50 × 40'), light);
-        expect(textColorIn(tester, other, '40 × 30'), falu);
+        expect(textColorIn(tester, other, '40 × 30'), accent);
         final best = styleOf(
             tester,
             find.descendant(
@@ -171,24 +171,24 @@ void main() {
         expect(label.fontWeight, weight, reason: 'same weight in both states');
         // Picking another swaps the colours only.
         await tapVisible(tester, find.byKey(other));
-        expect(optionDecoration(tester, other).color, falu);
+        expect(optionDecoration(tester, other).color, accent);
         expect(optionDecoration(tester, sel).color, rose);
         expect(textColorIn(tester, other, '40 × 30'), light);
         // "Best fit" stays readable on the rose button.
-        expect(textColorIn(tester, sel, 'Best fit'), falu);
+        expect(textColorIn(tester, sel, 'Best fit'), accent);
       });
 
       testWidgets(
-          'depth chips: pills in Jost 16, rose / falu, selected falu '
+          'depth chips: pills in Jost 16, rose / accent, selected accent '
           '/ light, side by side', (tester) async {
         await pumpSheet(tester, size, theme: roseTheme);
         const canvas = Key('z_size_depth_Canvas');
         const paper = Key('z_size_depth_Paper');
         // "≈ 2" (the default) shows Canvas 2 as selected.
-        expect(optionDecoration(tester, canvas).color, falu);
+        expect(optionDecoration(tester, canvas).color, accent);
         expect(textColorIn(tester, canvas, 'Canvas 2'), light);
         expect(optionDecoration(tester, paper).color, rose);
-        expect(textColorIn(tester, paper, 'Paper 0.1'), falu);
+        expect(textColorIn(tester, paper, 'Paper 0.1'), accent);
         expect(
             styleOf(
                     tester,
@@ -211,7 +211,7 @@ void main() {
           expect(c.left, moreOrLessEquals(p.right + 8));
         }
         await tapVisible(tester, find.byKey(paper));
-        expect(optionDecoration(tester, paper).color, falu);
+        expect(optionDecoration(tester, paper).color, accent);
         expect(optionDecoration(tester, canvas).color, rose);
       });
     });
@@ -221,6 +221,6 @@ void main() {
       (tester) async {
     const t = ZImageEditorTheme();
     expect(t.sizeFieldColor, isNot(rose));
-    expect(t.sizeOptionSelectedColor, isNot(falu));
+    expect(t.sizeOptionSelectedColor, isNot(accent));
   });
 }

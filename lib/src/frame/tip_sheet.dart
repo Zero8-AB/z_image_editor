@@ -20,9 +20,8 @@ class ZPhotoTipLabels {
   const ZPhotoTipLabels({
     this.title = 'Photograph your artwork',
     this.sideTitle = 'Stand slightly to the side',
-    this.sideBody =
-        'Reflections move off the glass. Monogram straightens the photo '
-            'afterwards.',
+    this.sideBody = 'Reflections move off the glass. The photo is straightened '
+        'afterwards.',
     this.lampTitle = 'No lamp behind you',
     this.lampBody =
         'Turn off lights that shine on the glass. Don’t use the flash.',

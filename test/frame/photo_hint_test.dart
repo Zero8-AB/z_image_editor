@@ -63,7 +63,7 @@ Future<HintHarness> pumpHint(
 const copy = {
   ZPhotoIssue.glare: (
     'Strong reflection on the glass',
-    'Step a little to the side and try again. Monogram straightens the photo afterwards.'
+    'Step a little to the side and try again. The photo is straightened afterwards.'
   ),
   ZPhotoIssue.blurry: (
     'The photo is a bit blurry. Hold still and try again.',
