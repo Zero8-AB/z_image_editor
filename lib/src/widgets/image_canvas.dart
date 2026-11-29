@@ -27,6 +27,9 @@ class ImageCanvas extends StatefulWidget {
   final String afterLabel;
   final String? fontFamily;
 
+  /// Colour of the compare split line, its round handle and the pill text.
+  final Color compareColor;
+
   const ImageCanvas({
     super.key,
     this.imageFile,
@@ -38,6 +41,7 @@ class ImageCanvas extends StatefulWidget {
     this.beforeLabel = 'Before',
     this.afterLabel = 'After',
     this.fontFamily,
+    this.compareColor = const Color(0xFFFFFFFF),
   });
 
   @override
@@ -643,6 +647,7 @@ class _ImageCanvasState extends State<ImageCanvas>
                             beforeLabel: widget.beforeLabel,
                             afterLabel: widget.afterLabel,
                             fontFamily: widget.fontFamily,
+                            color: widget.compareColor,
                             onDrag: (x) => setState(() {
                               _compareSplit = shown.width <= 0
                                   ? 0.5
@@ -1769,6 +1774,9 @@ class _CompareOverlay extends StatelessWidget {
   final String beforeLabel;
   final String afterLabel;
   final String? fontFamily;
+
+  /// Split line, round handle and pill text.
+  final Color color;
   final ValueChanged<double> onDrag;
 
   const _CompareOverlay({
@@ -1777,6 +1785,7 @@ class _CompareOverlay extends StatelessWidget {
     required this.beforeLabel,
     required this.afterLabel,
     required this.fontFamily,
+    required this.color,
     required this.onDrag,
   });
 
@@ -1794,7 +1803,7 @@ class _CompareOverlay extends StatelessWidget {
             style: TextStyle(
               fontFamily: fontFamily,
               fontSize: 12,
-              color: const Color(0xFFFDFDFB),
+              color: color,
               decoration: TextDecoration.none,
             ),
           ),
@@ -1813,9 +1822,9 @@ class _CompareOverlay extends StatelessWidget {
               top: shown.top,
               width: 2,
               height: shown.height,
-              child: const ColoredBox(
-                key: Key('z_compare_line'),
-                color: Color(0xFFFDFDFB),
+              child: ColoredBox(
+                key: const Key('z_compare_line'),
+                color: color,
               ),
             ),
             Positioned(
@@ -1825,8 +1834,8 @@ class _CompareOverlay extends StatelessWidget {
                 key: const Key('z_compare_handle'),
                 width: 36,
                 height: 36,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFDFDFB),
+                decoration: BoxDecoration(
+                  color: color,
                   shape: BoxShape.circle,
                 ),
                 child:

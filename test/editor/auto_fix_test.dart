@@ -53,6 +53,7 @@ Future<void> pumpAutoEditor(
   Size size,
   Uint8List bytes, {
   void Function(List<File>)? onSave,
+  ZImageEditorTheme theme = autoTheme,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -62,7 +63,7 @@ Future<void> pumpAutoEditor(
       home: ZImageEditor(
         imageBytesList: [bytes],
         enableAutoFix: true,
-        theme: autoTheme,
+        theme: theme,
         onSaveAll: onSave ?? (_) {},
         onCancel: () {},
       ),
@@ -239,6 +240,38 @@ void main() {
         expect(tester.getSize(find.byKey(const Key('z_adjust_auto'))).height,
             greaterThanOrEqualTo(44));
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the compare overlay follows the theme handle colour',
+          (tester) async {
+        Future<List<Color?>> colours(ZImageEditorTheme theme) async {
+          await pumpAutoEditor(tester, size, hazyPng(), theme: theme);
+          await openAdjust(tester);
+          await tester.tap(find.byKey(const Key('z_adjust_auto')));
+          await tester.pump();
+          final line = tester
+              .widget<ColoredBox>(find.byKey(const Key('z_compare_line')));
+          final handle = tester
+              .widget<Container>(find.byKey(const Key('z_compare_handle')));
+          final label = tester.widget<Text>(find.text('Before'));
+          return [
+            line.color,
+            (handle.decoration! as BoxDecoration).color,
+            label.style!.color,
+          ];
+        }
+
+        // Default: neutral white.
+        expect(await colours(autoTheme), everyElement(const Color(0xFFFFFFFF)));
+        await tester.pumpWidget(const SizedBox());
+        const custom = Color(0xFF33CC99);
+        expect(
+          await colours(const ZImageEditorTheme(
+            toolRowTabs: true,
+            handleColor: custom,
+          )),
+          everyElement(custom),
+        );
       });
 
       testWidgets('dragging moves the compare line', (tester) async {

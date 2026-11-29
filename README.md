@@ -495,7 +495,7 @@ no shape buttons. Each outline
 keeps its own shape (a round mat opening inside a rectangular frame is
 fine). On Next a round outline is rectified to a circle (square output),
 an oval keeps its measured shape, and outside the ellipse is transparent
-(PNG), or `roundFrameFill` (#F5F0F0) when `outputFormat` is JPEG.
+(PNG), or `roundFrameFill` (#F2F2F7) when `outputFormat` is JPEG.
 
 ### Auto colour fix
 
