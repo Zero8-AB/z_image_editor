@@ -8,7 +8,7 @@ import 'package:z_image_editor/z_image_editor.dart';
 import '../helpers.dart';
 import 'frame_crop_view_test.dart' show FakeDetector, rect;
 
-/// The Monogram look as the app passes it (title, tool-row tabs).
+/// An example host-app look (title, tool-row tabs).
 const themed = ZImageEditorTheme(
   backgroundColor: Color(0xFF1C1A1A),
   panelColor: Color(0xFF1C1A1A),

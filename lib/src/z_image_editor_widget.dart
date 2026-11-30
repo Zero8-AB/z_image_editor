@@ -257,7 +257,7 @@ class ZImageEditor extends StatefulWidget {
     this.onDiscard,
     this.enableAutoFix = false,
     this.autoFixLabels = const ZAutoFixLabels(),
-    this.roundFrameFill = const Color(0xFFF5F0F0),
+    this.roundFrameFill = const Color(0xFFF2F2F7),
     this.edgeToEdge = false,
     this.orientationsAfterClose = const [],
   })  : assert(
@@ -818,6 +818,7 @@ class _ZImageEditorState extends State<ZImageEditor> {
                     beforeLabel: widget.autoFixLabels.before,
                     afterLabel: widget.autoFixLabels.after,
                     fontFamily: widget.theme.fontFamily,
+                    compareColor: widget.theme.handleColor,
                   ),
                 ),
               ),

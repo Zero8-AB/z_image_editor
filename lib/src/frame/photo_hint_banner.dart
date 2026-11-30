@@ -17,8 +17,8 @@ class ZPhotoHintLabels {
 
   const ZPhotoHintLabels({
     this.glareTitle = 'Strong reflection on the glass',
-    this.glareBody = 'Step a little to the side and try again. Monogram '
-        'straightens the photo afterwards.',
+    this.glareBody = 'Step a little to the side and try again. The photo is '
+        'straightened afterwards.',
     this.blurry = 'The photo is a bit blurry. Hold still and try again.',
     this.tooDark =
         'It’s quite dark. Turn on a light in the room, not behind you.',

@@ -103,6 +103,9 @@ class ZImageEditorTheme {
   // ── Measurement lines ─────────────────────────────────────────────────
   /// Show size lines next to the outline (needs a size or an estimate).
   final bool showMeasurements;
+
+  /// Colour of the size lines and the fill of their labels, which are drawn
+  /// in [textColor]: keep the two readable together.
   final Color measurementColor;
 
   // ── Header buttons ───────────────────────────────────────────────────────
@@ -139,6 +142,9 @@ class ZImageEditorTheme {
   final double handleDiameter;
   final double handleDiameterActive;
   final double handleHitSize;
+
+  /// Handle fill. Also the Before / After compare overlay on the photo
+  /// (split line, round handle and pill text), so keep it light.
   final Color handleColor;
   final Color handleHaloColor;
 
@@ -176,32 +182,32 @@ class ZImageEditorTheme {
     this.titleFontFamily,
     this.titleFontSize = 17,
     this.showTitle = false,
-    this.sheetColor = const Color(0xFFFDFDFB),
-    this.sheetTextColor = const Color(0xFF282525),
-    this.sheetMutedColor = const Color(0xFF646464),
-    this.sheetBorderColor = const Color(0xFFE6DCDC),
+    this.sheetColor = const Color(0xFFFFFFFF),
+    this.sheetTextColor = const Color(0xFF1C1C1E),
+    this.sheetMutedColor = const Color(0xFF6C6C70),
+    this.sheetBorderColor = const Color(0xFFE5E5EA),
     this.sheetFieldColor = const Color(0xFFFFFFFF),
-    this.sheetSelectedFillColor = const Color(0xFFFCD6D7),
-    this.sheetAccentColor = const Color(0xFFCE5151),
-    this.sheetInfoFillColor = const Color(0xFFF5F0F0),
-    this.sheetEstimatedFillColor = const Color(0xFFF8F9FA),
-    this.sheetEstimatedBorderColor = const Color(0xFFA0A0A0),
-    this.sheetBestFitColor = const Color(0xFF8A1B1B),
-    this.sizeFieldColor = const Color(0xFFF5F0F0),
-    this.sizeFieldTextColor = const Color(0xFF282525),
-    this.sizeFieldFocusColor = const Color(0xFFCE5151),
-    this.sizeFieldEstimatedColor = const Color(0xFFA0A0A0),
-    this.sizeLabelColor = const Color(0xFF282525),
-    this.sizeHelperColor = const Color(0xFF646464),
-    this.sizeOptionColor = const Color(0xFFF5F0F0),
-    this.sizeOptionTextColor = const Color(0xFF282525),
-    this.sizeOptionSelectedColor = const Color(0xFFCE5151),
-    this.sizeOptionSelectedTextColor = const Color(0xFFFDFDFB),
-    this.sizeOptionBestFitColor = const Color(0xFFFCD6D7),
-    this.hintBannerColor = const Color(0xFF2A2626),
-    this.hintBodyColor = const Color(0xFFBDB8B8),
+    this.sheetSelectedFillColor = const Color(0xFFE5F0FF),
+    this.sheetAccentColor = const Color(0xFF007AFF),
+    this.sheetInfoFillColor = const Color(0xFFF2F2F7),
+    this.sheetEstimatedFillColor = const Color(0xFFF8F8FA),
+    this.sheetEstimatedBorderColor = const Color(0xFF8E8E93),
+    this.sheetBestFitColor = const Color(0xFF0056B3),
+    this.sizeFieldColor = const Color(0xFFF2F2F7),
+    this.sizeFieldTextColor = const Color(0xFF1C1C1E),
+    this.sizeFieldFocusColor = const Color(0xFF007AFF),
+    this.sizeFieldEstimatedColor = const Color(0xFF8E8E93),
+    this.sizeLabelColor = const Color(0xFF1C1C1E),
+    this.sizeHelperColor = const Color(0xFF6C6C70),
+    this.sizeOptionColor = const Color(0xFFF2F2F7),
+    this.sizeOptionTextColor = const Color(0xFF1C1C1E),
+    this.sizeOptionSelectedColor = const Color(0xFF0066CC),
+    this.sizeOptionSelectedTextColor = const Color(0xFFFFFFFF),
+    this.sizeOptionBestFitColor = const Color(0xFFE5F0FF),
+    this.hintBannerColor = const Color(0xFF2C2C2E),
+    this.hintBodyColor = const Color(0xFFC7C7CC),
     this.showMeasurements = false,
-    this.measurementColor = const Color(0xFFCE5151),
+    this.measurementColor = const Color(0xFFC93400),
     this.tabSelectedColor = const Color(0xFF007AFF),
     this.toolRowTabs = false,
     this.primaryButtonColor = const Color(0xFFFFCC00),

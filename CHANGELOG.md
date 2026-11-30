@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed defaults
+
+* product-neutral defaults: hosts that rely on the defaults will see new colours and texts. Set them in `ZImageEditorTheme` / the label classes to keep the old look
+  * sheets (`sheet*`): white and grey; size sheet (`size*`): blue accent #007AFF, selected #0066CC, estimated borders #8E8E93
+  * photo hint banner (`hintBannerColor` / `hintBodyColor`): #2C2C2E / #C7C7CC
+  * measurement lines and their label fill (`measurementColor`): #C93400 (labels stay in `textColor`, white)
+  * round-frame fill for JPEG (`roundFrameFill`): #F2F2F7
+  * `ZPhotoTipLabels.sideBody` and `ZPhotoHintLabels.glareBody` no longer name a product ("The photo is straightened afterwards.")
+
 ### Features
 
 * frame step with fewer tools: the size (`Key('z_frame_size')`, a pen and "≈ 50 × 70 cm · Check", a lock when confirmed) and the reflections toggle (`Key('z_frame_enhance')`, filled with `accentColor` when on, a spinner while it runs) are small pills on the photo, bottom centre and top right, in the panel colour at 82 %, 44 px tap areas; the tool row keeps Retake (with `onRetake`), Rotate and Full photo; Reset is a small muted text button under the row and only there once something can be reset (its 44 px are always kept, so chips, tools and photo do not move). The pills are hidden while the outline is searched for or a corner is dragged, never sit on a handle's touch area (they move aside or get narrower; the handles are above them), and a size short of room drops "· Check" before it is cut with "…". Same keys, labels and behaviour; no new parameters
@@ -14,10 +23,10 @@
 * size sheet restyle: labels Height / Width / Depth under "Dimensions, including frame (cm)", no × separators, 48 px fields and buttons, colours from `ZImageEditorTheme.size*` (neutral defaults)
 * `FrameMeasurementLines` is exported (the app draws measured sizes on its live camera)
 * safe areas (`edgeToEdge`, `orientationsAfterClose`): edge-to-edge with transparent bars and light icons, header buttons always below the status bar / Dynamic Island in the themed look, handles kept out of the system back-swipe areas (≥ 24 px), photo hint capped on small screens (its text scrolls, buttons stay), editor locks to portrait and restores the app's orientations
-* round and oval frames (`ZFrameShape`, `ZFrameCandidate.shape`, `ZFrameShapeLabel`, `showZFrameShapeMenu`, `roundFrameFill`): the detector's shape per outline; elliptical outline with four side handles; "Round frame found · Wrong?" with a Rectangle / Round / Oval menu (no shape buttons); round outlines are rectified to a circle; outside the ellipse is transparent (filled with #F5F0F0 for JPEG output); square common sizes (50 × 50 …)
+* round and oval frames (`ZFrameShape`, `ZFrameCandidate.shape`, `ZFrameShapeLabel`, `showZFrameShapeMenu`, `roundFrameFill`): the detector's shape per outline; elliptical outline with four side handles; "Round frame found · Wrong?" with a Rectangle / Round / Oval menu (no shape buttons); round outlines are rectified to a circle; outside the ellipse is transparent (filled with `roundFrameFill`, default #F2F2F7, for JPEG output); square common sizes (50 × 50 …)
 * "Auto" colour fix in the themed Adjust tab (`enableAutoFix`, `ZAutoLevels`, `ZAutoFixLabels`): a gentle lift of the whites and blacks with one gain for all channels, white balance only from a neutral white mat or paper; off for every photo until the user taps it, Before/After drag-compare while it is on, part of the export
 * frame step restyled per the approved design: dashed alternative outlines, ringed handles, 44 px chip tap areas, new line icons
-* artwork size tools (`enableSizeTools`, `artworkSize`, `onArtworkSizeConfirmed`): Size tool, red measurement lines (≈ estimated / exact), "Real size of the artwork" sheet with common sizes, auto-fill of the other side and depth picks
+* artwork size tools (`enableSizeTools`, `artworkSize`, `onArtworkSizeConfirmed`): Size tool, measurement lines in `measurementColor` (≈ estimated / exact), "Real size of the artwork" sheet with common sizes, auto-fill of the other side and depth picks
 * photo hints in the frame step (`photoChecker`, `ZPhotoQuality`, `ZPhotoIssue`, `onRetake`, `ZPhotoHintLabels`): at most one calm banner for glare, cut-off frame, darkness or blur, with Retake / Use anyway / dismiss; never blocks
 * tip sheet before the camera (`showZPhotoTipSheet`, `ZPhotoTipSheet`, `ZPhotoTipLabels`): three photo tips, "Take photo" and "Don’t show this again" (the app persists the choice)
 * straightened images keep the real shape (`ZRectAspect`: perspective aspect ratio with the EXIF focal length; `warpOutputSize(aspectWH:)`)

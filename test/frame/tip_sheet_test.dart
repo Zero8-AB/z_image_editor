@@ -52,7 +52,7 @@ void main() {
         expect(find.text('Photograph your artwork'), findsOneWidget);
         for (final t in [
           'Stand slightly to the side',
-          'Reflections move off the glass. Monogram straightens the photo afterwards.',
+          'Reflections move off the glass. The photo is straightened afterwards.',
           'No lamp behind you',
           'Turn off lights that shine on the glass. Don’t use the flash.',
           'Show the whole frame',

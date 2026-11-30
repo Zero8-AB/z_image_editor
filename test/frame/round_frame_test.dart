@@ -309,9 +309,10 @@ void main() {
           (await stepOf(tester, ImageOutputFormat.auto)).outsideFill, isNull);
     });
 
-    testWidgets('JPEG output fills the outside with #F5F0F0', (tester) async {
+    testWidgets('JPEG output fills the outside with the neutral default',
+        (tester) async {
       expect((await stepOf(tester, ImageOutputFormat.jpeg)).outsideFill,
-          const Color(0xFFF5F0F0));
+          const Color(0xFFF2F2F7));
     });
   });
 }

@@ -69,7 +69,7 @@ lib/
     │   ├── rect_aspect.dart             — ZRectAspect: real W:H of a photographed rectangle (Zhang–He)
     │   ├── artwork_size.dart            — ZArtworkSize, common sizes, best fit, depth presets
     │   ├── size_sheet.dart              — "Real size of the artwork" sheet
-    │   ├── measurement_lines.dart       — red size lines next to the outline
+    │   ├── measurement_lines.dart       — size lines next to the outline
     │   └── frame_crop_view.dart         — the frame step UI (FrameCropView + small presentational widgets)
     ├── theme/
     │   ├── z_image_editor_theme.dart    — ZImageEditorTheme: all chrome colours/fonts/sizes
@@ -610,7 +610,7 @@ The current shape is `shapeOverrides[base ?? -1] ?? candidates[base].shape`.
 `FrameCropResult.shape` / `shapeOverrides` restore the step on "‹ Frame",
 and a changed shape counts as a changed outline.
 
-Transparency survives the upload in the Monogram app (checked on
+Transparency survives the upload in a host app (checked on
 2026-11-25): the editor saves PNG (`ImageOutputFormat.auto`), the app
 re-encodes large photos to WebP (alpha kept), the API stores the uploaded
 bytes unchanged (SkiaSharp only reads the dimensions) and imgproxy serves
