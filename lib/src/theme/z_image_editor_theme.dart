@@ -103,6 +103,9 @@ class ZImageEditorTheme {
   // ── Measurement lines ─────────────────────────────────────────────────
   /// Show size lines next to the outline (needs a size or an estimate).
   final bool showMeasurements;
+
+  /// Colour of the size lines and the fill of their labels, which are drawn
+  /// in [textColor]: keep the two readable together.
   final Color measurementColor;
 
   // ── Header buttons ───────────────────────────────────────────────────────
@@ -204,7 +207,7 @@ class ZImageEditorTheme {
     this.hintBannerColor = const Color(0xFF2C2C2E),
     this.hintBodyColor = const Color(0xFFC7C7CC),
     this.showMeasurements = false,
-    this.measurementColor = const Color(0xFFFFCC00),
+    this.measurementColor = const Color(0xFFC93400),
     this.tabSelectedColor = const Color(0xFF007AFF),
     this.toolRowTabs = false,
     this.primaryButtonColor = const Color(0xFFFFCC00),

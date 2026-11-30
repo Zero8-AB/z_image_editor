@@ -50,7 +50,7 @@ screens: see `TESTS.md` in the host app.
 | 9 | Each level keeps its own shape | `round_frame_test` › each level keeps its own shape |
 | 9 | Side handle drag + magnifier | `round_frame_test` › dragging the top handle moves the top side, with magnifier |
 | 9 | Round = circle (size ≈ 50 × 50, square output) | `round_frame_test` › a round frame is measured as a circle |
-| 9 | Transparent outside / #F5F0F0 for JPEG | `round_frame_test` › geometry group; editor group (PNG / auto … transparent, JPEG … #F5F0F0) |
+| 9 | Transparent outside / `roundFrameFill` (default #F2F2F7) for JPEG | `round_frame_test` › geometry group; editor group (PNG / auto … transparent, JPEG … `roundFrameFill`) |
 | 10 | Safe areas, handles off the edges, text scale 1.3 | `frame/safe_area_test.dart` › frame step: inside the safe area, handles off the edges (6 phones) |
 | 9 | Shape pill and chips never overlap (pill and chips in their own rows, 8 px apart; 360 × 640 … 430 × 932, text scale 1 and 1.3); a tap on the chip under the pill selects it | `frame/frame_bottom_bar_test.dart` › shape pill and chips never overlap ({phone} @ {scale}) |
 | 9 | Wrong? opens the menu on the first tap every time: after a pick, after confirming the size, during the last menu's slide-out; a tap anywhere on the pill opens it | `frame_bottom_bar_test` › Wrong? → pick → Wrong? again opens on the first tap; after confirming the size, Wrong? opens on the first tap; a tap while the last menu still slides away opens it |

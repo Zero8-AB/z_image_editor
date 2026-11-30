@@ -40,8 +40,7 @@ void main() {
       () {
     expect(t.hintBannerColor, const Color(0xFF2C2C2E));
     expect(t.hintBodyColor, const Color(0xFFC7C7CC));
-    expect(t.measurementColor, t.accentColor);
-    expect(t.measurementColor, const Color(0xFFFFCC00));
+    expect(t.measurementColor, const Color(0xFFC93400));
     expect(t.handleColor, const Color(0xFFFFFFFF));
     final editor = ZImageEditor(
       imageBytesList: const [],
@@ -69,6 +68,8 @@ void main() {
       (t.sizeOptionSelectedTextColor, t.sizeOptionSelectedColor),
       (t.sizeOptionBestFitColor, t.sizeOptionSelectedColor),
       (t.hintBodyColor, t.hintBannerColor),
+      // The measurement pill draws its label in textColor.
+      (t.textColor, t.measurementColor),
     ];
     for (final (fg, bg) in pairs) {
       expect(ratio(fg, bg), greaterThanOrEqualTo(4.5), reason: '$fg on $bg');

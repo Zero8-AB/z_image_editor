@@ -353,7 +353,7 @@ ZImageEditor(
 ### Artwork size and the right shape
 
 With `enableSizeTools: true` the frame step shows the **size** on the photo
-(a small label at the bottom, tap to change), red measurement lines next to
+(a small label at the bottom, tap to change), measurement lines (`ZImageEditorTheme.measurementColor`) next to
 the outline
 (`ZImageEditorTheme.showMeasurements`) and a "Real size of the artwork"
 sheet (height × width × depth, common sizes, depth quick picks).
