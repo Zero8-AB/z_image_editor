@@ -4,9 +4,10 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/z_image_editor_theme.dart';
 
-/// Red size lines next to the outline: a vertical line with a rotated pill
-/// on the right (height) and a horizontal one underneath (width). "≈ 50 cm"
-/// for an estimate, "50 cm" when confirmed or measured. Both stay inside
+/// Size lines next to the outline, in [ZImageEditorTheme.measurementColor]:
+/// a vertical line with a rotated pill on the right (height) and a horizontal
+/// one underneath (width). "≈ 50 cm" for an estimate, "50 cm" when confirmed
+/// or measured. Both stay inside
 /// [bounds] (the canvas), moving inwards when the outline reaches its edge.
 class FrameMeasurementLines extends StatelessWidget {
   final ZImageEditorTheme theme;
