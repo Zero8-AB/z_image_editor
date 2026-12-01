@@ -244,7 +244,8 @@ class ZFrameCropLabels {
   /// left out where the label is short of room.
   final String sizeCheckSuffix;
 
-  /// Size label when no size can be estimated.
+  /// Size label when no size can be estimated, or when it is not to be
+  /// guessed (`ZArtworkSize.unknown` as the known size).
   final String sizeUnknownLabel;
 
   /// Shape label when the outline is round / oval / a rectangle (the

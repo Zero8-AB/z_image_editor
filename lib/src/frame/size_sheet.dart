@@ -69,6 +69,7 @@ Future<ZArtworkSize?> showZArtworkSizeSheet(
   ZSizeSheetLabels labels = const ZSizeSheetLabels(),
   double? estimatedAspectHW,
   ZArtworkSize? initial,
+  bool prefillFromShape = true,
   bool includesFrame = true,
 }) {
   return showModalBottomSheet<ZArtworkSize>(
@@ -82,6 +83,7 @@ Future<ZArtworkSize?> showZArtworkSizeSheet(
       labels: labels,
       estimatedAspectHW: estimatedAspectHW,
       initial: initial,
+      prefillFromShape: prefillFromShape,
       includesFrame: includesFrame,
       onConfirm: (s) => Navigator.of(context).pop(s),
       onKeepEstimate: () => Navigator.of(context).pop(),
@@ -99,6 +101,13 @@ class ZArtworkSizeSheet extends StatefulWidget {
   final double? estimatedAspectHW;
   final ZArtworkSize? initial;
 
+  /// Without an [initial] size: whether the fields start on the common
+  /// size that best fits the photo's shape (the default). False leaves
+  /// them empty (the size is not to be guessed: see
+  /// [ZArtworkSize.unknown]); the common sizes are still offered, and
+  /// typing one side still fills in the other from the shape.
+  final bool prefillFromShape;
+
   /// Whether the size is for the outermost outline (the fields are headed
   /// "including frame") or for one inside the frame ("without frame").
   /// The confirmed size carries it as [ZArtworkSize.includesFrame].
@@ -112,6 +121,7 @@ class ZArtworkSizeSheet extends StatefulWidget {
     this.labels = const ZSizeSheetLabels(),
     this.estimatedAspectHW,
     this.initial,
+    this.prefillFromShape = true,
     this.includesFrame = true,
     required this.onConfirm,
     required this.onKeepEstimate,
@@ -164,7 +174,7 @@ class _ZArtworkSizeSheetState extends State<ZArtworkSizeSheet> {
       _h.text = '≈ ${formatCm(init.heightCm)}';
       _w.text = '≈ ${formatCm(init.widthCm)}';
       _estimated.addAll([_Field.height, _Field.width]);
-    } else if (_bestFit != null) {
+    } else if (_bestFit != null && (init != null || widget.prefillFromShape)) {
       _preset = _bestFit;
       _h.text = formatCm(_bestFit!.heightCm);
       _w.text = formatCm(_bestFit!.widthCm);

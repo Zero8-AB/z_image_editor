@@ -137,6 +137,12 @@ class ZImageEditor extends StatefulWidget {
   /// pre-selected outline and gives the outlines their scale, but is
   /// shown with "≈" (instead of the guess from the photo's shape) and
   /// leaves the straightened image's shape to the photo.
+  ///
+  /// [ZArtworkSize.unknown]: the size is not known and not to be guessed
+  /// (a measurement was tried and gave nothing). The frame step then shows
+  /// [ZFrameCropLabels.sizeUnknownLabel] instead of a "≈" size from the
+  /// photo's shape, no measurement lines, and a size sheet with empty
+  /// fields; [onArtworkSize] reports nothing until the user gives a size.
   final ZArtworkSize? artworkSize;
 
   /// Called on Next with the size the user confirmed in the size sheet,

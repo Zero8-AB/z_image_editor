@@ -43,6 +43,22 @@ class ZArtworkSize {
     this.includesFrame,
   });
 
+  /// "Not known, and not to be guessed": no numbers. As the size known up
+  /// front (`ZImageEditor.artworkSize`) it tells the frame step that a
+  /// measurement was tried and gave nothing, so the size is shown as
+  /// unknown instead of the "≈" guess from the photo's shape (which says
+  /// nothing about scale); a size the user confirms, or one scaled from
+  /// it, is shown as usual.
+  static const unknown = ZArtworkSize(
+    heightCm: 0,
+    widthCm: 0,
+    source: ZSizeSource.estimated,
+  );
+
+  /// Whether this is [unknown]: an estimate without numbers.
+  bool get isUnknown =>
+      source == ZSizeSource.estimated && !(heightCm > 0 && widthCm > 0);
+
   /// Whether the numbers are known (not a guess): no "≈".
   bool get isExact => source != ZSizeSource.estimated;
 

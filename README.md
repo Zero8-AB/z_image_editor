@@ -380,6 +380,14 @@ sheet (height × width × depth, common sizes, depth quick picks).
   "≈ 50 × 40 cm · Check". It stays an estimate: "≈", no lock icon, the
   straightened image keeps the shape seen in the photo, and the outlines
   nested with it are scaled from it.
+- `artworkSize: ZArtworkSize.unknown` says the size is not known and is
+  not to be guessed (a measurement was tried and gave nothing): the label
+  reads `ZFrameCropLabels.sizeUnknownLabel` ("Size · Check") instead of a
+  "≈" size from the photo's shape, there are no measurement lines, the
+  size sheet opens with empty fields (common sizes still offered; typing
+  one side fills in the other), and `onArtworkSize` reports nothing until
+  the user confirms a size. Without it (`null`) the shape's "≈" guess is
+  shown as before.
 - Nested outlines fit each other: only one outline gets its size from the
   common sizes (the detector's outermost, e.g. "With frame"); the outlines
   inside it are measured against it on the straightened plane

@@ -188,6 +188,11 @@ class FrameCropView extends StatefulWidget {
   /// pre-selected outline, like a measured one, but stays an estimate: it
   /// is shown with "≈", ahead of the guess from the photo's shape, and
   /// does not set the straightened image's shape.
+  ///
+  /// [ZArtworkSize.unknown] says the size is not known and is not to be
+  /// guessed: no "≈" size from the photo's shape is shown (the label reads
+  /// [ZFrameCropLabels.sizeUnknownLabel], no measurement lines, the size
+  /// sheet opens with empty fields) until the user gives one.
   final ZArtworkSize? knownSize;
   final ZSizeSheetLabels sizeLabels;
 
@@ -307,6 +312,18 @@ class _FrameCropViewState extends State<FrameCropView> {
   /// are known.
   bool _tieMeasuredSize = false;
 
+  /// The size is not to be guessed from the photo's shape
+  /// ([ZArtworkSize.unknown] as the known size): without a size given by
+  /// the user there is none to show.
+  bool get _noShapeEstimate => widget.knownSize?.isUnknown == true;
+
+  /// The "≈" size for a shape seen in the photo, unless it is not to be
+  /// guessed ([_noShapeEstimate]).
+  ZArtworkSize? _shapeEstimate(double? aspectHW) =>
+      aspectHW == null || _noShapeEstimate
+          ? null
+          : ZCommonSizes.estimate(aspectHW);
+
   /// Photo hint (at most one) and whether the user closed it.
   ZPhotoIssue? _issue;
   bool _photoChecked = false;
@@ -415,7 +432,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       _shapeOverrides = Map.of(previous.shapeOverrides);
     }
     final known = widget.knownSize;
-    if (_size == null && known != null) {
+    if (_size == null && known != null && !known.isUnknown) {
       _size = known;
       // A size of this very photo (measured, or estimated from outside)
       // belongs to one outline; one from the details finds its own.
@@ -681,8 +698,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       }
     }
 
-    final aspect = _estimatedAspectHW;
-    return aspect == null ? null : ZCommonSizes.estimate(aspect);
+    return _shapeEstimate(_estimatedAspectHW);
   }
 
   /// The size of the detector's outermost outline: the known size when it
@@ -704,8 +720,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       );
       if (derived != null) return derived;
     }
-    final aspect = _candidateAspectHW(outer);
-    return aspect == null ? null : ZCommonSizes.estimate(aspect);
+    return _shapeEstimate(_candidateAspectHW(outer));
   }
 
   /// How far (normalized) an outline may poke out of the one around it and
@@ -780,6 +795,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       labels: widget.sizeLabels,
       estimatedAspectHW: _estimatedAspectHW,
       initial: _shownSize,
+      prefillFromShape: !_noShapeEstimate,
       includesFrame: !_insideOuter,
     );
     if (!mounted || result == null) return;
