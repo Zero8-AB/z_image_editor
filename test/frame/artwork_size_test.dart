@@ -89,6 +89,45 @@ void main() {
       expect(ZCommonSizes.estimate(400).widthCm, 5);
     });
 
+    test(
+        'estimate has no scale: a door (200 × 80 cm, 5 : 2; about 3 : 1 '
+        'with its casing) reads as a small strip', () {
+      expect(ZCommonSizes.estimate(200 / 80).hwText, '70 × 30');
+      expect(ZCommonSizes.estimate(3.03).hwText, '80 × 25');
+      expect(ZCommonSizes.estimate(2.9).hwText, '75 × 25');
+    });
+
+    test(
+        'estimateOrNull: a size only for shapes artworks of common formats '
+        'have', () {
+      // A common size, a screen and a 2 : 1 poster, upright and wide.
+      for (final a in [1.0, 1.25, 1.4, 4 / 3, 16 / 9, 2.0, 2.1]) {
+        expect(ZCommonSizes.estimateOrNull(a), ZCommonSizes.estimate(a),
+            reason: '$a');
+        expect(ZCommonSizes.estimateOrNull(1 / a), ZCommonSizes.estimate(1 / a),
+            reason: '1 / $a');
+      }
+      // A door, a door with its casing, a long strip.
+      for (final a in [2.2, 200 / 80, 3.03, 7.0, 400.0]) {
+        expect(ZCommonSizes.estimateOrNull(a), isNull, reason: '$a');
+        expect(ZCommonSizes.estimateOrNull(1 / a), isNull, reason: '1 / $a');
+      }
+      for (final a in [0.0, -1.0, double.nan, double.infinity]) {
+        expect(ZCommonSizes.estimateOrNull(a), isNull, reason: '$a');
+      }
+    });
+
+    test('stretch: how far a shape is from the nearest common size', () {
+      expect(ZCommonSizes.stretch(1.25), 0);
+      expect(ZCommonSizes.stretch(1.0), 0);
+      expect(ZCommonSizes.stretch(16 / 9), closeTo(0.22, 0.01));
+      expect(ZCommonSizes.stretch(9 / 16), closeTo(0.22, 0.01));
+      expect(ZCommonSizes.stretch(200 / 80), closeTo(0.56, 0.01));
+      expect(ZCommonSizes.stretch(2.0), lessThan(ZCommonSizes.maxRoughStretch));
+      expect(ZCommonSizes.stretch(200 / 80),
+          greaterThan(ZCommonSizes.maxRoughStretch));
+    });
+
     test('estimate: the size keeps the photo’s shape, whatever it is', () {
       for (var a = 0.2; a < 5; a *= 1.03) {
         final s = ZCommonSizes.estimate(a);

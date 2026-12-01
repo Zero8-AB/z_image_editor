@@ -189,6 +189,9 @@ class ZCommonSizes {
   /// no common size has the shape (a 16 : 9 screen, a long strip), the
   /// photo's own shape at the area of the [typical] size, with the sides
   /// rounded to [roughStepCm].
+  ///
+  /// Always answers, also for a shape no artwork has: where the size is
+  /// shown to the user, use [estimateOrNull].
   static ZArtworkSize estimate(double aspectHW) {
     final fit = bestFit(aspectHW);
     if (fit != null) {
@@ -206,6 +209,35 @@ class ZCommonSizes {
       widthCm: rough(math.sqrt(area / aspectHW)),
       source: ZSizeSource.estimated,
     );
+  }
+
+  /// A shape further than this (relative, see [shapeDiff]) from every
+  /// common size gets no size from [estimateOrNull]: taller than about
+  /// 2.1 : 1 or wider than 1 : 2.1 (the common sizes end at 10 : 7).
+  ///
+  /// A screen (16 : 9) and a 2 : 1 poster are within it. A door, a
+  /// window, a shelf or a scroll are not: a photo has no scale, and the
+  /// area of the [typical] size says nothing about them (a 200 × 80 cm
+  /// door would read "≈ 80 × 25 cm").
+  static const double maxRoughStretch = 0.4;
+
+  /// How far [aspectHW] is from the nearest common size's shape
+  /// ([shapeDiff]; 0 = a common size has the shape).
+  static double stretch(double aspectHW) {
+    var best = double.infinity;
+    for (final s in forAspect(aspectHW)) {
+      best = math.min(best, shapeDiff(s.aspectHW, aspectHW));
+    }
+    return best;
+  }
+
+  /// [estimate], or null for a shape that no artwork of a common format
+  /// has (further than [maxRoughStretch] from every common size, or not a
+  /// positive number): the size is then left for the user to give instead
+  /// of shown as a guess.
+  static ZArtworkSize? estimateOrNull(double aspectHW) {
+    if (!aspectHW.isFinite || aspectHW <= 0) return null;
+    return stretch(aspectHW) > maxRoughStretch ? null : estimate(aspectHW);
   }
 
   /// "about 5 : 4", "wide, about 1 : 4" — the shape as small whole numbers

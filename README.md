@@ -369,10 +369,17 @@ sheet (height × width × depth, common sizes, depth quick picks).
 - Estimates show "≈" ("≈ 50 × 40 cm · Check", "≈ 50 cm"): the best-fitting
   common size (40×30, 50×40, 70×50, 100×70, A3, A4; landscape versions
   for wide art) when its shape matches within 5 %; when no common size has
-  the shape (a 16 : 9 screen, a long strip), the outline's own shape at
+  the shape (a 16 : 9 screen, a 2 : 1 poster), the outline's own shape at
   the area of a typical 50 × 40, sides rounded to 5 cm (always height × width: "≈ 35 × 60 cm" for a landscape
   screen, "≈ 60 × 35 cm" for an upright one;
   `ZCommonSizes.estimate`). Exact sizes show without "≈" and a lock icon.
+- A photo has no scale, so an estimate is a common format, not a
+  measurement. A shape no common format has (taller than about 2.1 : 1 or
+  wider than 1 : 2.1: a door, a window, a long strip) gets none
+  (`ZCommonSizes.estimateOrNull`, `maxRoughStretch`): the label reads
+  `sizeUnknownLabel` ("Size · Check"), no size lines are drawn and Next
+  reports no `shownSize`; the size sheet still shows the estimated shape
+  and takes a size from the user.
 - Nested outlines fit each other: only one outline gets its size from the
   common sizes (the detector's outermost, e.g. "With frame"); the outlines
   inside it are measured against it on the straightened plane

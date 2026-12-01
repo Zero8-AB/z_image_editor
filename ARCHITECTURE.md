@@ -492,7 +492,7 @@ aspect H:W = exact size ?? 1 / ZRectAspect.widthOverHeight(quad px, image, focal
                         ?? side averages
 shown size = exact                                   (on the outline the size belongs to)
           ?? sizeOnPlane(anchor, anchor size, quad)   (≈, whole cm; outlines nested with the anchor)
-          ?? ZCommonSizes.estimate(aspect)            (≈)
+          ?? ZCommonSizes.estimateOrNull(aspect)      (≈; none for a shape no common format has)
 ```
 
 A photo has no scale, so only one outline of an object is sized from the
@@ -527,6 +527,11 @@ it null.
 
 `ZCommonSizes.estimate` is `bestFit` (within 5 %), else the shape itself at
 the area of `ZCommonSizes.typical` (50 × 40) with sides rounded to 5 cm.
+`ZCommonSizes.estimateOrNull` is the same, but null when the shape is
+further than `maxRoughStretch` (0.4, relative) from every common size:
+about 2.1 : 1 and beyond. A photo has no scale; a door of 200 × 80 cm
+would otherwise read "≈ 80 × 25 cm". The step then shows
+`sizeUnknownLabel`, no size lines, and reports no `shownSize`.
 
 `ZRectAspect` implements Zhang & He (2007): with corners m1..m4 (TL, TR,
 BL, BR) and the principal point at the image centre it computes

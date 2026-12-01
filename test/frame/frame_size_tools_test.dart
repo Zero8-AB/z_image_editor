@@ -176,9 +176,29 @@ void main() {
             findsOneWidget);
       });
 
-      testWidgets('no matching size: a rough size in the outline’s shape',
-          (tester) async {
+      testWidgets(
+          'no matching size (a screen, about 16 : 9): a rough size in the '
+          'outline’s shape', (tester) async {
         await pumpSizeStep(tester, size, candidates: [
+          ZFrameCandidate(label: 'Screen', corners: const [
+            Offset(0.1, 0.3),
+            Offset(0.9, 0.3),
+            Offset(0.9, 0.6375),
+            Offset(0.1, 0.6375),
+          ]),
+        ]);
+        // 0.3375 × 400 px high, 0.8 × 300 px wide: 9 : 16, at the area of
+        // the typical 50 × 40, sides rounded to 5 cm.
+        expect(sizeButton(tester).label, '≈ 35 × 60 cm · Check');
+        expect(sizeButton(tester).icon, ZLineIconKind.edit);
+        expect(label(tester, 'z_frame_height_label'), '≈ 35 cm');
+        expect(label(tester, 'z_frame_width_label'), '≈ 60 cm');
+      });
+
+      testWidgets(
+          'a long strip (about 1 : 7): no size is made up, the sheet '
+          'still knows the shape', (tester) async {
+        final h = await pumpSizeStep(tester, size, candidates: [
           ZFrameCandidate(label: 'Wide', corners: const [
             Offset(0.05, 0.45),
             Offset(0.95, 0.45),
@@ -186,12 +206,57 @@ void main() {
             Offset(0.05, 0.55),
           ]),
         ]);
-        // 0.1 × 400 px high, 0.9 × 300 px wide: about 1 : 7, at the area of
-        // the typical 50 × 40, sides rounded to 5 cm.
-        expect(sizeButton(tester).label, '≈ 15 × 115 cm · Check');
+        expect(sizeButton(tester).label, 'Size · Check');
         expect(sizeButton(tester).icon, ZLineIconKind.edit);
-        expect(label(tester, 'z_frame_height_label'), '≈ 15 cm');
-        expect(label(tester, 'z_frame_width_label'), '≈ 115 cm');
+        expect(find.byKey(const Key('z_frame_height_line')), findsNothing);
+        expect(find.byKey(const Key('z_frame_width_line')), findsNothing);
+        expect(find.textContaining('≈'), findsNothing);
+        await tester.tap(find.byKey(const Key('z_frame_size')));
+        await tester.pumpAndSettle();
+        expect(
+            find.textContaining('wide, about 1 : 7 (H : W)',
+                findRichText: true),
+            findsOneWidget);
+        // Nothing typed: closing the sheet leaves the step without a size.
+        await tester.tap(find.byKey(const Key('z_size_keep')));
+        await tester.pumpAndSettle();
+        expect(sizeButton(tester).label, 'Size · Check');
+        await tester.tap(find.byKey(const Key('z_frame_continue')));
+        await settleAsync(tester);
+        expect(h.result!.shownSize, isNull);
+        expect(h.result!.size, isNull);
+      });
+
+      testWidgets(
+          'a door (200 × 80 cm seen from the front): not "≈ 80 × 25 cm"',
+          (tester) async {
+        // 0.9 × 400 px high, 0.48 × 300 px wide: 5 : 2.
+        final h = await pumpSizeStep(tester, size, candidates: [
+          ZFrameCandidate(label: 'Artwork', corners: const [
+            Offset(0.26, 0.05),
+            Offset(0.74, 0.05),
+            Offset(0.74, 0.95),
+            Offset(0.26, 0.95),
+          ]),
+        ]);
+        expect(sizeButton(tester).label, 'Size · Check');
+        expect(find.byKey(const Key('z_frame_height_line')), findsNothing);
+        expect(find.textContaining('≈'), findsNothing);
+        // A size the user gives is shown and reported as before.
+        await tester.tap(find.byKey(const Key('z_frame_size')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+            find.byKey(const Key('z_size_field_height')), '200');
+        await tester.enterText(
+            find.byKey(const Key('z_size_field_width')), '80');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('z_size_confirm')));
+        await tester.pumpAndSettle();
+        expect(sizeButton(tester).label, '200 × 80 cm');
+        expect(label(tester, 'z_frame_height_label'), '200 cm');
+        await tester.tap(find.byKey(const Key('z_frame_continue')));
+        await settleAsync(tester);
+        expect(h.result!.size!.hwText, '200 × 80');
       });
 
       testWidgets('lines stay inside the screen for a full-width outline',

@@ -623,6 +623,11 @@ class _FrameCropViewState extends State<FrameCropView> {
   /// nested with it (frame, mat window, artwork) is measured against it on
   /// the straightened plane. So an inner level is never larger than the
   /// level around it.
+  ///
+  /// Null (the label then reads [ZFrameCropLabels.sizeUnknownLabel], no
+  /// size lines, nothing reported on Next) when there is no outline, or
+  /// its shape is one no common artwork format has (a door, a long
+  /// strip): see [ZCommonSizes.estimateOrNull].
   ZArtworkSize? get _shownSize {
     final exact = _exactSize;
     if (exact != null) return exact;
@@ -648,7 +653,7 @@ class _FrameCropViewState extends State<FrameCropView> {
     }
 
     final aspect = _estimatedAspectHW;
-    return aspect == null ? null : ZCommonSizes.estimate(aspect);
+    return aspect == null ? null : ZCommonSizes.estimateOrNull(aspect);
   }
 
   /// The size of the detector's outermost outline: the known size when it
@@ -671,7 +676,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       if (derived != null) return derived;
     }
     final aspect = _candidateAspectHW(outer);
-    return aspect == null ? null : ZCommonSizes.estimate(aspect);
+    return aspect == null ? null : ZCommonSizes.estimateOrNull(aspect);
   }
 
   /// How far (normalized) an outline may poke out of the one around it and
