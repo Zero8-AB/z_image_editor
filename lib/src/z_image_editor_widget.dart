@@ -131,6 +131,12 @@ class ZImageEditor extends StatefulWidget {
   /// measured size belongs to the pre-selected outline, one from the
   /// details to the outermost outline that has its shape; the other
   /// outlines are scaled from it ("≈").
+  ///
+  /// A size that is not exact ([ZSizeSource.estimated]: an estimate from
+  /// outside, e.g. measured with some uncertainty) also belongs to the
+  /// pre-selected outline and gives the outlines their scale, but is
+  /// shown with "≈" (instead of the guess from the photo's shape) and
+  /// leaves the straightened image's shape to the photo.
   final ZArtworkSize? artworkSize;
 
   /// Called on Next with the size the user confirmed in the size sheet,
