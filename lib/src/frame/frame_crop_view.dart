@@ -69,8 +69,9 @@ class FrameCropResult {
   /// A size that was confirmed in the size sheet or measured (or known
   /// roughly from outside: a non-exact [FrameCropView.knownSize], source
   /// [ZSizeSource.estimated]), and the outline it was given for
-  /// ([anchorCorners], normalized in the turned view like [corners]). Other outlines of the same object are sized
-  /// from it, so [size] is null and [shownSize] an estimate when Next was
+  /// ([anchorCorners], normalized in the turned view like [corners]).
+  /// Other outlines of the same object are sized from it, so [size] is
+  /// null and [shownSize] an estimate when Next was
   /// pressed on another outline. Both null when no size is tied to an
   /// outline (none, or one from the artwork's details).
   final ZArtworkSize? anchorSize;
@@ -529,10 +530,17 @@ class _FrameCropViewState extends State<FrameCropView> {
     if (s == null) return null;
     if (s.source != ZSizeSource.details) {
       final tied = _sizeCorners;
-      return (
-        corners: tied == null || _onTiedOutline ? _corners : tied,
-        size: s,
-      );
+      final corners = tied == null || _onTiedOutline ? _corners : tied;
+      // A rough size from outside is not checked like a details size, but
+      // it must at least lie the same way as its outline (an earlier
+      // result fed back in after the photo was turned does not).
+      if (!s.isExact) {
+        final aspect = _aspectOfOutline(corners);
+        if (aspect != null && _liesTheOtherWay(s.aspectHW, aspect)) {
+          return null;
+        }
+      }
+      return (corners: corners, size: s);
     }
     final byArea = [for (var i = 0; i < _candidates.length; i++) i]..sort(
         (a, b) => ZQuadMath.area(_candidates[b].corners)
@@ -568,12 +576,33 @@ class _FrameCropViewState extends State<FrameCropView> {
   /// The rough size given from outside for the current outline (a
   /// [FrameCropView.knownSize] that is not exact): an estimate, but one
   /// with a scale, so it comes before the guess from the photo's shape.
-  /// Never for the full photo, which is not an outline of the object.
+  /// Never for the full photo, which is not an outline of the object; one
+  /// that lies the other way than its outline is no reference at all
+  /// ([_reference]).
   ZArtworkSize? get _roughSize {
     final s = _ownSize;
     return s != null && !s.isExact && !ZQuadMath.isFullImage(_corners)
         ? s
         : null;
+  }
+
+  /// The photo's height / width estimate for [corners] when it is the
+  /// current outline or one of the detector's; null otherwise.
+  double? _aspectOfOutline(List<Offset> corners) {
+    if (ZQuadMath.isSame(corners, _corners)) return _estimatedAspectHW;
+    for (var i = 0; i < _candidates.length; i++) {
+      if (ZQuadMath.isSame(corners, _candidateCorners(i))) {
+        return _candidateAspectHW(i);
+      }
+    }
+    return null;
+  }
+
+  /// Whether one of the two height / width ratios is clearly upright and
+  /// the other clearly lying (a loose check: near-square counts as both).
+  static bool _liesTheOtherWay(double a, double b) {
+    const clear = 1.1;
+    return (a > clear && b < 1 / clear) || (a < 1 / clear && b > clear);
   }
 
   /// Real height / width of the current outline estimated from the photo

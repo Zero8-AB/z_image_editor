@@ -56,6 +56,10 @@ class ZArtworkSize {
   );
 
   /// Whether this is [unknown]: an estimate without numbers.
+  ///
+  /// Only an estimate counts: a size from another source must have
+  /// positive sides (a `measured` 0 × 0 is not "found nothing", it would
+  /// be shown as an exact "0 × 0 cm"). Pass [unknown] for that.
   bool get isUnknown =>
       source == ZSizeSource.estimated && !(heightCm > 0 && widthCm > 0);
 

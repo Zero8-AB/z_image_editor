@@ -41,6 +41,25 @@ void main() {
     expect(label(tester, 'z_frame_width_label'), '≈ 20 cm');
   });
 
+  testWidgets(
+      'one that lies the other way than the outline is not used: the '
+      'shape\'s estimate', (tester) async {
+    // The outline is upright (4 : 3); 40 × 60 is a lying size.
+    await pumpSizeStep(tester, phone,
+        known: const ZArtworkSize(
+            heightCm: 40, widthCm: 60, source: ZSizeSource.estimated));
+    expect(sizeButton(tester).label, '≈ 40 × 30 cm · Check');
+    expect(label(tester, 'z_frame_height_label'), '≈ 40 cm');
+  });
+
+  testWidgets('a near-square one on an upright outline is still used',
+      (tester) async {
+    await pumpSizeStep(tester, phone,
+        known: const ZArtworkSize(
+            heightCm: 30, widthCm: 30, source: ZSizeSource.estimated));
+    expect(sizeButton(tester).label, '≈ 30 × 30 cm · Check');
+  });
+
   testWidgets('without one: the shape\'s estimate, as before', (tester) async {
     await pumpSizeStep(tester, phone);
     expect(sizeButton(tester).label, '≈ 40 × 30 cm · Check');
