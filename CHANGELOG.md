@@ -50,6 +50,13 @@
 * `TransformationService.clampPanOffset` no longer throws when the allowed pan range is empty
 * the pixel fallback export applies brightness/contrast/saturation like the preview (brightness used to turn the image white or black)
 
+## [0.11.0](https://github.com/Zero8-AB/z_image_editor/compare/v0.10.1...v0.11.0) (2026-12-02)
+
+
+### Features
+
+* **frame:** measured sizes with uncertainty, "size unknown", smaller common sizes ([#159](https://github.com/Zero8-AB/z_image_editor/issues/159)) ([2b3e8d3](https://github.com/Zero8-AB/z_image_editor/commit/2b3e8d30618a2cb52b02f0533d8f0379c918d722))
+
 ## [0.10.1](https://github.com/Zero8-AB/z_image_editor/compare/v0.10.0...v0.10.1) (2026-11-30)
 
 
