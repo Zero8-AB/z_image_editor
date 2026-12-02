@@ -131,4 +131,154 @@ void main() {
     expect(capped.height, 100);
     expect(capped.width, 80);
   });
+
+  group('smaller common sizes', () {
+    test('the standard small formats, portrait (H × W)', () {
+      expect([
+        for (final s in ZCommonSizes.small) s.label
+      ], [
+        '15 × 10',
+        '18 × 13',
+        '20 × 15',
+        '24 × 18',
+        '25 × 20',
+        '30 × 20',
+        '30 × 24',
+        'A5 · 21 × 14.8',
+      ]);
+      expect([for (final s in ZCommonSizes.smallSquare) s.label],
+          ['20 × 20', '25 × 25']);
+      for (final s in ZCommonSizes.small) {
+        expect(s.heightCm, greaterThan(s.widthCm), reason: s.label);
+        expect(s.heightCm, lessThanOrEqualTo(30), reason: s.label);
+        expect(s.landscape.heightCm, s.widthCm);
+      }
+      for (final s in ZCommonSizes.smallSquare) {
+        expect(s.heightCm, s.widthCm);
+      }
+    });
+
+    test('all: every list, no size twice', () {
+      expect(
+          ZCommonSizes.all.length,
+          ZCommonSizes.square.length +
+              ZCommonSizes.portrait.length +
+              ZCommonSizes.smallSquare.length +
+              ZCommonSizes.small.length);
+      final seen = <String>{};
+      for (final s in ZCommonSizes.all) {
+        expect(seen.add('${s.heightCm}x${s.widthCm}'), isTrue, reason: s.label);
+      }
+      for (final s in [...ZCommonSizes.small, ...ZCommonSizes.portrait]) {
+        expect(ZCommonSizes.all, contains(s));
+      }
+    });
+
+    test('the guess from a photo\'s shape is unchanged: medium sizes only', () {
+      // The lists the estimate reads.
+      expect([
+        for (final s in ZCommonSizes.portrait) s.label
+      ], [
+        '40 × 30',
+        '50 × 40',
+        '70 × 50',
+        '100 × 70',
+        'A3 · 42 × 30',
+        'A4 · 30 × 21',
+      ]);
+      expect([for (final s in ZCommonSizes.square) s.label],
+          ['50 × 50', '40 × 40', '30 × 30', '70 × 70']);
+      // Shapes of the small formats still get a medium-sized guess.
+      final shapes = {
+        25 / 20: '50 × 40',
+        24 / 18: '40 × 30',
+        18 / 13: '70 × 50',
+        21 / 14.8: '100 × 70',
+        1.0: '50 × 50',
+      };
+      shapes.forEach((aspect, want) {
+        expect(ZCommonSizes.estimate(aspect).hwText, want,
+            reason: 'aspect $aspect');
+        expect(ZCommonSizes.estimate(1 / aspect).aspectHW,
+            closeTo(1 / ZCommonSizes.estimate(aspect).aspectHW, 1e-9));
+      });
+      // 3 : 2 (15 × 10, 30 × 20): the nearest medium shape, as before.
+      expect(ZCommonSizes.estimate(1.5).hwText, '100 × 70');
+      // The size sheet's quick picks for a shape: as before.
+      expect(ZCommonSizes.forAspect(1.25), hasLength(6));
+      expect(ZCommonSizes.forAspect(1.0), hasLength(10));
+      for (final s in ZCommonSizes.forAspect(1.25)) {
+        expect(ZCommonSizes.small, isNot(contains(s)));
+      }
+    });
+
+    test('nearest: a size known roughly is its standard format', () {
+      final cases = {
+        (25.4, 19.7): '25 × 20',
+        (17.6, 13.3): '18 × 13',
+        (24.4, 17.6): '24 × 18',
+        (29.5, 24.3): '30 × 24',
+        (15.2, 9.8): '15 × 10',
+        (20.3, 14.7): '20 × 15',
+        (30.6, 19.6): '30 × 20',
+        (20.9, 15.0): 'A5 · 21 × 14.8',
+        (51.0, 39.2): '50 × 40',
+        (40.6, 30.4): '40 × 30',
+        (41.8, 29.9): 'A3 · 42 × 30',
+        (29.6, 21.3): 'A4 · 30 × 21',
+        (98.5, 71.0): '100 × 70',
+        (20.4, 19.8): '20 × 20',
+        (49.2, 50.9): '50 × 50',
+      };
+      cases.forEach((size, want) {
+        expect(ZCommonSizes.nearest(size.$1, size.$2)?.label, want,
+            reason: '$size');
+      });
+    });
+
+    test('nearest: wide art gets the size turned to landscape', () {
+      final s = ZCommonSizes.nearest(19.7, 25.4)!;
+      expect((s.heightCm, s.widthCm), (20, 25));
+      expect(ZCommonSizes.nearest(13.2, 17.7)!.label, '13 × 18');
+      expect(ZCommonSizes.nearest(29.8, 42.5)!.label, 'A3 · 30 × 42');
+    });
+
+    test('nearest: none when not close on both sides', () {
+      expect(ZCommonSizes.nearest(46, 36), isNull);
+      // One side fits, the other does not.
+      expect(ZCommonSizes.nearest(25, 17), isNull);
+      expect(ZCommonSizes.nearest(60, 25), isNull);
+      // A shape alone is not a size: 12.5 × 10 is not 25 × 20.
+      expect(ZCommonSizes.nearest(12.5, 10), isNull);
+      expect(ZCommonSizes.nearest(0, 20), isNull);
+      expect(ZCommonSizes.nearest(-25, 20), isNull);
+      expect(ZCommonSizes.nearest(double.nan, 20), isNull);
+      expect(ZCommonSizes.nearest(25, double.infinity), isNull);
+    });
+
+    test('nearest: the tolerance is the caller\'s', () {
+      expect(ZCommonSizes.nearest(26.5, 20), isNull);
+      expect(ZCommonSizes.nearest(26.5, 20, tolerance: 0.08)!.label, '25 × 20');
+      expect(ZCommonSizes.nearest(25.2, 20.1, tolerance: 0)?.label, isNull);
+      expect(ZCommonSizes.nearest(25, 20, tolerance: 0)!.label, '25 × 20');
+    });
+
+    test('nearest: only squares for a round artwork', () {
+      expect(ZCommonSizes.nearest(40, 30, squareOnly: true), isNull);
+      expect(
+          ZCommonSizes.nearest(40.5, 39.6, squareOnly: true)!.label, '40 × 40');
+      expect(
+          ZCommonSizes.nearest(24.6, 25.3, squareOnly: true)!.label, '25 × 25');
+      expect(ZCommonSizes.nearest(45, 45, squareOnly: true), isNull);
+    });
+
+    test('nearest: of two formats that both fit, the closer one', () {
+      // Between 24 × 18 and 25 × 20.
+      expect(ZCommonSizes.nearest(24.2, 18.4)!.label, '24 × 18');
+      expect(ZCommonSizes.nearest(24.8, 19.5)!.label, '25 × 20');
+      // Between A4 and 30 × 20 / 30 × 24.
+      expect(ZCommonSizes.nearest(30, 21.2)!.label, 'A4 · 30 × 21');
+      expect(ZCommonSizes.nearest(30, 20.3)!.label, '30 × 20');
+    });
+  });
 }

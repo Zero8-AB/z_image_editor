@@ -66,10 +66,12 @@ class FrameCropResult {
   /// only estimated.
   final ZArtworkSize? size;
 
-  /// A size that was confirmed in the size sheet or measured, and the
-  /// outline it was given for ([anchorCorners], normalized in the turned
-  /// view like [corners]). Other outlines of the same object are sized
-  /// from it, so [size] is null and [shownSize] an estimate when Next was
+  /// A size that was confirmed in the size sheet or measured (or known
+  /// roughly from outside: a non-exact [FrameCropView.knownSize], source
+  /// [ZSizeSource.estimated]), and the outline it was given for
+  /// ([anchorCorners], normalized in the turned view like [corners]).
+  /// Other outlines of the same object are sized from it, so [size] is
+  /// null and [shownSize] an estimate when Next was
   /// pressed on another outline. Both null when no size is tied to an
   /// outline (none, or one from the artwork's details).
   final ZArtworkSize? anchorSize;
@@ -181,6 +183,17 @@ class FrameCropView extends StatefulWidget {
   final bool sizeTools;
 
   /// Size known before the step (artwork details or measured).
+  ///
+  /// One that is not exact ([ZSizeSource.estimated]: an estimate from
+  /// outside, e.g. measured with some uncertainty) is the scale of the
+  /// pre-selected outline, like a measured one, but stays an estimate: it
+  /// is shown with "≈", ahead of the guess from the photo's shape, and
+  /// does not set the straightened image's shape.
+  ///
+  /// [ZArtworkSize.unknown] says the size is not known and is not to be
+  /// guessed: no "≈" size from the photo's shape is shown (the label reads
+  /// [ZFrameCropLabels.sizeUnknownLabel], no measurement lines, the size
+  /// sheet opens with empty fields) until the user gives one.
   final ZArtworkSize? knownSize;
   final ZSizeSheetLabels sizeLabels;
 
@@ -277,7 +290,9 @@ class _FrameCropViewState extends State<FrameCropView> {
   int? _dragCorner;
   bool _applying = false;
 
-  /// Exact size (details, measured or confirmed); null = estimate only.
+  /// Exact size (details, measured or confirmed), or a rough one given
+  /// from outside (a [FrameCropView.knownSize] that is not exact: shown
+  /// with "≈", see [_roughSize]); null = estimate from the photo only.
   /// A size from the artwork's details is only used while it matches the
   /// photo's shape: see [_exactSize].
   ZArtworkSize? _size;
@@ -293,9 +308,22 @@ class _FrameCropViewState extends State<FrameCropView> {
   /// dragged or reset.
   int _sizeBase = _manualShapeKey;
 
-  /// A measured size arrives before the outlines: it is tied to the
-  /// pre-selected one (what the camera measured) once they are known.
+  /// A measured size (exact or rough) arrives before the outlines: it is
+  /// tied to the pre-selected one (what the camera measured) once they
+  /// are known.
   bool _tieMeasuredSize = false;
+
+  /// The size is not to be guessed from the photo's shape
+  /// ([ZArtworkSize.unknown] as the known size): without a size given by
+  /// the user there is none to show.
+  bool get _noShapeEstimate => widget.knownSize?.isUnknown == true;
+
+  /// The "≈" size for a shape seen in the photo, unless it is not to be
+  /// guessed ([_noShapeEstimate]).
+  ZArtworkSize? _shapeEstimate(double? aspectHW) =>
+      aspectHW == null || _noShapeEstimate
+          ? null
+          : ZCommonSizes.estimate(aspectHW);
 
   /// Photo hint (at most one) and whether the user closed it.
   ZPhotoIssue? _issue;
@@ -404,9 +432,12 @@ class _FrameCropViewState extends State<FrameCropView> {
       _hintClosed = previous.hintClosed;
       _shapeOverrides = Map.of(previous.shapeOverrides);
     }
-    if (_size == null && widget.knownSize?.isExact == true) {
-      _size = widget.knownSize;
-      _tieMeasuredSize = _size!.source == ZSizeSource.measured;
+    final known = widget.knownSize;
+    if (_size == null && known != null && !known.isUnknown) {
+      _size = known;
+      // A size of this very photo (measured, or estimated from outside)
+      // belongs to one outline; one from the details finds its own.
+      _tieMeasuredSize = known.source == ZSizeSource.measured || !known.isExact;
     }
     _decode();
     if (previous != null && previous.detectionDone) {
@@ -486,7 +517,8 @@ class _FrameCropViewState extends State<FrameCropView> {
   /// outline nested with it is measured against it, so whatever the size's
   /// source an inner outline is never larger than the one around it.
   ///
-  /// - Confirmed in the sheet, or measured: the outline it was given for.
+  /// - Confirmed in the sheet, measured, or estimated from outside (a
+  ///   rough known size): the outline it was given for.
   /// - From the artwork's details (a hint, not a measurement of this
   ///   photo): the outermost outline whose shape it has, the detector's
   ///   first, then the current one; none when no shape fits (the step then
@@ -498,10 +530,17 @@ class _FrameCropViewState extends State<FrameCropView> {
     if (s == null) return null;
     if (s.source != ZSizeSource.details) {
       final tied = _sizeCorners;
-      return (
-        corners: tied == null || _onTiedOutline ? _corners : tied,
-        size: s,
-      );
+      final corners = tied == null || _onTiedOutline ? _corners : tied;
+      // A rough size from outside is not checked like a details size, but
+      // it must at least lie the same way as its outline (an earlier
+      // result fed back in after the photo was turned does not).
+      if (!s.isExact) {
+        final aspect = _aspectOfOutline(corners);
+        if (aspect != null && _liesTheOtherWay(s.aspectHW, aspect)) {
+          return null;
+        }
+      }
+      return (corners: corners, size: s);
     }
     final byArea = [for (var i = 0; i < _candidates.length; i++) i]..sort(
         (a, b) => ZQuadMath.area(_candidates[b].corners)
@@ -520,11 +559,50 @@ class _FrameCropViewState extends State<FrameCropView> {
         : null;
   }
 
+  /// The known size when the current outline is the one it belongs to
+  /// ([_reference]).
+  ZArtworkSize? get _ownSize {
+    final r = _reference;
+    return r != null && ZQuadMath.isSame(_corners, r.corners) ? r.size : null;
+  }
+
   /// The exact size of the current outline: the known size when this is
   /// the outline it belongs to ([_reference]); null = estimate only.
   ZArtworkSize? get _exactSize {
-    final r = _reference;
-    return r != null && ZQuadMath.isSame(_corners, r.corners) ? r.size : null;
+    final s = _ownSize;
+    return s != null && s.isExact ? s : null;
+  }
+
+  /// The rough size given from outside for the current outline (a
+  /// [FrameCropView.knownSize] that is not exact): an estimate, but one
+  /// with a scale, so it comes before the guess from the photo's shape.
+  /// Never for the full photo, which is not an outline of the object; one
+  /// that lies the other way than its outline is no reference at all
+  /// ([_reference]).
+  ZArtworkSize? get _roughSize {
+    final s = _ownSize;
+    return s != null && !s.isExact && !ZQuadMath.isFullImage(_corners)
+        ? s
+        : null;
+  }
+
+  /// The photo's height / width estimate for [corners] when it is the
+  /// current outline or one of the detector's; null otherwise.
+  double? _aspectOfOutline(List<Offset> corners) {
+    if (ZQuadMath.isSame(corners, _corners)) return _estimatedAspectHW;
+    for (var i = 0; i < _candidates.length; i++) {
+      if (ZQuadMath.isSame(corners, _candidateCorners(i))) {
+        return _candidateAspectHW(i);
+      }
+    }
+    return null;
+  }
+
+  /// Whether one of the two height / width ratios is clearly upright and
+  /// the other clearly lying (a loose check: near-square counts as both).
+  static bool _liesTheOtherWay(double a, double b) {
+    const clear = 1.1;
+    return (a > clear && b < 1 / clear) || (a < 1 / clear && b > clear);
   }
 
   /// Real height / width of the current outline estimated from the photo
@@ -626,6 +704,8 @@ class _FrameCropViewState extends State<FrameCropView> {
   ZArtworkSize? get _shownSize {
     final exact = _exactSize;
     if (exact != null) return exact;
+    final rough = _roughSize;
+    if (rough != null) return rough;
 
     // The full photo is not a level of the object: no reference.
     var ref = _reference;
@@ -647,8 +727,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       }
     }
 
-    final aspect = _estimatedAspectHW;
-    return aspect == null ? null : ZCommonSizes.estimate(aspect);
+    return _shapeEstimate(_estimatedAspectHW);
   }
 
   /// The size of the detector's outermost outline: the known size when it
@@ -670,8 +749,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       );
       if (derived != null) return derived;
     }
-    final aspect = _candidateAspectHW(outer);
-    return aspect == null ? null : ZCommonSizes.estimate(aspect);
+    return _shapeEstimate(_candidateAspectHW(outer));
   }
 
   /// How far (normalized) an outline may poke out of the one around it and
@@ -746,6 +824,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       labels: widget.sizeLabels,
       estimatedAspectHW: _estimatedAspectHW,
       initial: _shownSize,
+      prefillFromShape: !_noShapeEstimate,
       includesFrame: !_insideOuter,
     );
     if (!mounted || result == null) return;

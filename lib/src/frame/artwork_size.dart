@@ -43,6 +43,26 @@ class ZArtworkSize {
     this.includesFrame,
   });
 
+  /// "Not known, and not to be guessed": no numbers. As the size known up
+  /// front (`ZImageEditor.artworkSize`) it tells the frame step that a
+  /// measurement was tried and gave nothing, so the size is shown as
+  /// unknown instead of the "≈" guess from the photo's shape (which says
+  /// nothing about scale); a size the user confirms, or one scaled from
+  /// it, is shown as usual.
+  static const unknown = ZArtworkSize(
+    heightCm: 0,
+    widthCm: 0,
+    source: ZSizeSource.estimated,
+  );
+
+  /// Whether this is [unknown]: an estimate without numbers.
+  ///
+  /// Only an estimate counts: a size from another source must have
+  /// positive sides (a `measured` 0 × 0 is not "found nothing", it would
+  /// be shown as an exact "0 × 0 cm"). Pass [unknown] for that.
+  bool get isUnknown =>
+      source == ZSizeSource.estimated && !(heightCm > 0 && widthCm > 0);
+
   /// Whether the numbers are known (not a guess): no "≈".
   bool get isExact => source != ZSizeSource.estimated;
 
@@ -143,6 +163,69 @@ class ZCommonSizes {
     ZCommonSize(30, 30),
     ZCommonSize(70, 70),
   ];
+
+  /// Smaller standard formats (photo and small frame sizes, portrait):
+  /// 10 × 15, 13 × 18, 15 × 20, 18 × 24, 20 × 25 (8 × 10 in), 20 × 30,
+  /// 24 × 30 and A5.
+  ///
+  /// Not part of [portrait]: a photo has no scale, so the "≈" guess from
+  /// its shape ([estimate], [bestFit], [forAspect]) stays with the
+  /// medium sizes. These are for a size that is known roughly (measured by
+  /// the phone, typed) and is to be matched to a standard format: see
+  /// [all] and [nearest].
+  static const small = [
+    ZCommonSize(15, 10),
+    ZCommonSize(18, 13),
+    ZCommonSize(20, 15),
+    ZCommonSize(24, 18),
+    ZCommonSize(25, 20),
+    ZCommonSize(30, 20),
+    ZCommonSize(30, 24),
+    ZCommonSize(21, 14.8, 'A5'),
+  ];
+
+  /// Smaller square sizes (see [small]).
+  static const smallSquare = [
+    ZCommonSize(20, 20),
+    ZCommonSize(25, 25),
+  ];
+
+  /// Every common size, small to large formats alike: [square],
+  /// [portrait], [smallSquare] and [small] (portrait orientation).
+  static const all = [...square, ...portrait, ...smallSquare, ...small];
+
+  /// The common size closest to [heightCm] × [widthCm], in that
+  /// orientation, when both sides are within [tolerance] (relative) of
+  /// it; null when none is. [squareOnly]: only square sizes (a round
+  /// artwork's diameter).
+  ///
+  /// Unlike [bestFit], which only knows a shape, this matches a size: a
+  /// 25 × 20 cm artwork is 25 × 20, not 50 × 40.
+  static ZCommonSize? nearest(
+    double heightCm,
+    double widthCm, {
+    double tolerance = 0.04,
+    bool squareOnly = false,
+  }) {
+    if (!(heightCm > 0) || !(widthCm > 0)) return null;
+    ZCommonSize? best;
+    var bestOff = double.infinity;
+    for (final size in all) {
+      final isSquare = size.heightCm == size.widthCm;
+      if (squareOnly && !isSquare) continue;
+      for (final s in isSquare ? [size] : [size, size.landscape]) {
+        final off = math.max(
+          (heightCm - s.heightCm).abs() / s.heightCm,
+          (widthCm - s.widthCm).abs() / s.widthCm,
+        );
+        if (off < bestOff - 1e-12) {
+          bestOff = off;
+          best = s;
+        }
+      }
+    }
+    return bestOff <= tolerance ? best : null;
+  }
 
   /// How close (relative) a size's shape must be to count as a match.
   static const double tolerance = 0.05;
