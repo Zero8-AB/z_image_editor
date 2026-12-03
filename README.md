@@ -339,8 +339,10 @@ ZImageEditor(
   `ZFrameCandidate.corners` (0..1, EXIF orientation applied, TL, TR, BR,
   BL). It is shown while the detector runs and replaced by the detector's
   outlines; when the detector finds nothing it stays selected (Reset
-  returns to it). Invalid outlines (not four finite points in 0..1, not
-  convex and clockwise, or under 0.25 % of the image) are ignored.
+  returns to it). Corners up to 0.02 outside 0..1 are moved onto the
+  image's edge; invalid outlines (not four finite points, a corner further
+  outside, not convex and clockwise, or under 0.25 % of the image) are
+  ignored.
 - `startWithFrameCrop: true` shows the step without a detector (manual
   corners); `false` hides it even with a detector. Without either, the editor
   behaves exactly as before.

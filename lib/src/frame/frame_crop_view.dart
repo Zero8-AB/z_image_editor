@@ -164,19 +164,26 @@ const int _manualShapeKey = -1;
 /// Smallest outline (share of the image's area) a drag may leave.
 const double _minOutlineArea = 0.0025;
 
-/// [corners] when they are a usable outline (four finite points in 0..1,
-/// convex, clockwise TL, TR, BR, BL, at least [_minOutlineArea]); else null.
+/// How far (normalized) a given outline's corner may lie outside the image
+/// and still be used, moved onto its edge (e.g. rounding in a live preview).
+const double _outlineEdgeTolerance = 0.02;
+
+/// [corners] when they are a usable outline (four finite points within
+/// [_outlineEdgeTolerance] of 0..1, clamped into it; convex, clockwise TL,
+/// TR, BR, BL, at least [_minOutlineArea]); else null.
 List<Offset>? _validOutline(List<Offset>? corners) {
   if (corners == null || corners.length != 4) return null;
+  const lo = -_outlineEdgeTolerance, hi = 1 + _outlineEdgeTolerance;
   for (final p in corners) {
     if (!p.dx.isFinite || !p.dy.isFinite) return null;
-    if (p.dx < 0 || p.dx > 1 || p.dy < 0 || p.dy > 1) return null;
+    if (p.dx < lo || p.dx > hi || p.dy < lo || p.dy > hi) return null;
   }
-  if (!ZQuadMath.isConvex(corners, clockwiseOnly: true) ||
-      ZQuadMath.area(corners) < _minOutlineArea) {
+  final clamped = [for (final p in corners) ZQuadMath.clampUnit(p)];
+  if (!ZQuadMath.isConvex(clamped, clockwiseOnly: true) ||
+      ZQuadMath.area(clamped) < _minOutlineArea) {
     return null;
   }
-  return List.unmodifiable(corners);
+  return List.unmodifiable(clamped);
 }
 
 /// The "choose the painting's rectangle" step: the photo with a draggable
@@ -225,9 +232,10 @@ class FrameCropView extends StatefulWidget {
   /// by the detector's outlines when it finds some (unless the user moved
   /// the outline meanwhile, as with the full photo). When the detector
   /// finds nothing (or there is none) it stays selected, and Reset returns
-  /// to it. Not used when [previous] is given. Ignored when invalid (not
-  /// four finite points within 0..1, not convex and clockwise, or smaller
-  /// than 0.25 % of the image).
+  /// to it. Not used when [previous] is given. Corners up to 0.02 outside
+  /// 0..1 are moved onto the image's edge; the outline is ignored when
+  /// invalid (not four finite points, a corner further outside, not
+  /// convex and clockwise, or smaller than 0.25 % of the image).
   final List<Offset>? initialOutline;
 
   /// Checks the photo after detection and shows at most one hint.

@@ -132,9 +132,11 @@ class ZImageEditor extends StatefulWidget {
   /// The outline is shown while [frameDetector] runs (no size and no chips
   /// yet, Next disabled) and replaced by the detector's outlines when it
   /// finds some. When it finds nothing (or there is no detector) the outline
-  /// stays selected, and Reset returns to it. Invalid outlines (not four
-  /// finite points within 0..1, not convex and clockwise, or smaller than
-  /// 0.25 % of the image) are ignored. Not used when the step is reopened.
+  /// stays selected, and Reset returns to it. Corners up to 0.02 outside
+  /// 0..1 (e.g. from rounding) are moved onto the image's edge. Invalid
+  /// outlines (not four finite points, a corner further outside, not
+  /// convex and clockwise, or smaller than 0.25 % of the image) are
+  /// ignored. Not used when the step is reopened.
   final List<List<Offset>?>? initialFrameOutlines;
 
   /// Show the artwork-size tools in the frame step: the Size button, red

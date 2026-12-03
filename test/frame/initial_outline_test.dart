@@ -201,7 +201,16 @@ void main() {
     final invalid = <String, List<Offset>>{
       'three points': outline.sublist(0, 3),
       'not finite': [const Offset(double.nan, 0.1), ...outline.skip(1)],
-      'outside 0..1': [const Offset(-0.1, 0.1), ...outline.skip(1)],
+      'not finite (infinity)': [
+        const Offset(0.2, double.infinity),
+        ...outline.skip(1),
+      ],
+      'clearly outside 0..1': [const Offset(-0.1, 0.1), ...outline.skip(1)],
+      'just beyond the tolerance': [
+        const Offset(0.2, 0.15),
+        const Offset(1.021, 0.2),
+        ...outline.skip(2),
+      ],
       'counter-clockwise': outline.reversed.toList(),
       'too small': [
         const Offset(0.5, 0.5),
@@ -216,6 +225,30 @@ void main() {
         const Offset(0.1, 0.9),
       ],
     };
+    testWidgets('slightly outside 0..1: moved onto the edge and used',
+        (tester) async {
+      const given = [
+        Offset(-0.001, -0.01),
+        Offset(1.015, 0.2),
+        Offset(1.0, 1.02),
+        Offset(0.15, 0.85),
+      ];
+      const clamped = [
+        Offset(0, 0),
+        Offset(1, 0.2),
+        Offset(1, 1),
+        Offset(0.15, 0.85),
+      ];
+      final s = await _pump(tester, initialOutline: given);
+      _expectHandlesAt(tester, clamped);
+      await _complete(tester, s, const []);
+      _expectHandlesAt(tester, clamped);
+      expect(find.byKey(const Key('z_frame_reset')), findsNothing);
+      await tester.tap(find.byKey(const Key('z_frame_continue')));
+      await settleAsync(tester, 3);
+      expect(ZQuadMath.isSame(s.result!.corners, clamped), isTrue);
+    });
+
     for (final e in invalid.entries) {
       testWidgets('invalid (${e.key}): ignored', (tester) async {
         final s = await _pump(tester, initialOutline: e.value);
