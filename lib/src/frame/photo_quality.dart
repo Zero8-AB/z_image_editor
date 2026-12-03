@@ -94,9 +94,11 @@ class ZPhotoQuality extends ZPhotoChecker {
   static const double darkP95Luma = 130;
 
   /// Blurry: low Laplacian variance AND no strong edge anywhere (a calm,
-  /// flat painting still has the frame's sharp edges).
-  static const double blurVariance = 60;
-  static const double blurP995 = 40;
+  /// flat painting still has the frame's sharp edges). Set so a photo that
+  /// is only a little soft (low light, a camera without the system's photo
+  /// processing) passes; only a clearly blurred photo is flagged.
+  static const double blurVariance = 35;
+  static const double blurP995 = 25;
 
   /// A corner closer than this (normalized) to the photo's edge counts as
   /// cut off.
