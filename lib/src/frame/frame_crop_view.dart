@@ -27,7 +27,9 @@ const int kMaxFrameCandidates = 3;
 /// photo's estimated H : W and still be used as the exact size.
 const double kKnownSizeAspectTolerance = 0.12;
 
-/// What the frame step hands back to the editor.
+/// What the frame step hands back to the editor: the outline the user
+/// ended with and everything needed to reopen the step as it was left
+/// (see [ZImageEditor.initialFrameStates]).
 class FrameCropResult {
   /// The image to continue editing with, or null to keep the original
   /// unchanged (full photo, not turned, no enhancement).
@@ -129,6 +131,34 @@ class FrameCropResult {
     this.enhancedBytes,
     this.enhancerRan = false,
   });
+
+  /// This state without [outputBytes] (the straightened image, the
+  /// largest part): enough to reopen the step with, e.g. for a host that
+  /// keeps the state of several photos in memory.
+  FrameCropResult withoutOutput() => outputBytes == null
+      ? this
+      : FrameCropResult(
+          shape: shape,
+          shapeOverrides: shapeOverrides,
+          photoIssue: photoIssue,
+          photoChecked: photoChecked,
+          hintClosed: hintClosed,
+          size: size,
+          anchorSize: anchorSize,
+          anchorCorners: anchorCorners,
+          anchorCandidate: anchorCandidate,
+          shownSize: shownSize,
+          outputBytes: null,
+          corners: corners,
+          candidates: candidates,
+          quarterTurns: quarterTurns,
+          detectionDone: detectionDone,
+          baseCandidate: baseCandidate,
+          edited: edited,
+          enhanceOn: enhanceOn,
+          enhancedBytes: enhancedBytes,
+          enhancerRan: enhancerRan,
+        );
 
   /// What the step saw (frame, mat, glass, shape), or null when the
   /// detector did not run or found no outline.
@@ -255,6 +285,15 @@ class FrameCropView extends StatefulWidget {
   /// transparency (e.g. the editor saves JPEG). Null: transparent.
   final Color? outsideFill;
 
+  /// Called with the step's state whenever it changes (an outline chosen
+  /// or dragged, a turn, Reset, a size, detection finishing), so a host
+  /// can reopen the step later as it was left, also when it is left
+  /// without Next. [FrameCropResult.outputBytes] is null in these.
+  final ValueChanged<FrameCropResult>? onChanged;
+
+  /// Space between the separator (the panel's top edge) and the chips.
+  static const double chipsTopGap = 20;
+
   const FrameCropView({
     super.key,
     required this.imageBytes,
@@ -277,6 +316,7 @@ class FrameCropView extends StatefulWidget {
     this.hintLabels = const ZPhotoHintLabels(),
     this.onRetake,
     this.outsideFill,
+    this.onChanged,
   });
 
   @override
@@ -1061,6 +1101,64 @@ class _FrameCropViewState extends State<FrameCropView> {
     });
   }
 
+  /// The step's state now, with [out] as the image to continue with.
+  FrameCropResult _snapshot(
+    Uint8List? out, {
+    required ZArtworkSize? exactSize,
+    required ZArtworkSize? shownSize,
+    required double? aspectWH,
+    required List<Offset> corners,
+    required ZFrameShape shape,
+  }) =>
+      FrameCropResult(
+        size: exactSize,
+        anchorSize: _sizeCorners == null ? null : _size,
+        anchorCorners:
+            _sizeCorners == null ? null : List.unmodifiable(_sizeCorners!),
+        anchorCandidate: _sizeCorners == null || _sizeBase == _manualShapeKey
+            ? null
+            : _sizeBase,
+        shownSize: shownSize,
+        outputAspectWH: out == null ? null : aspectWH,
+        outputBytes: out,
+        corners: corners,
+        quarterTurns: _turns,
+        baseCandidate: _base,
+        edited: _edited,
+        candidates: _candidates,
+        detectionDone: !_detecting,
+        enhanceOn: _enhanceOn,
+        enhancedBytes: _enhancedBytes,
+        enhancerRan: _enhancerRan,
+        photoIssue: _issue,
+        photoChecked: _photoChecked,
+        hintClosed: _hintClosed,
+        shape: shape,
+        shapeOverrides: Map.unmodifiable(_shapeOverrides),
+      );
+
+  /// Tells the host how the step stands (see [FrameCropView.onChanged]).
+  /// Not while a corner is dragged (reported when the drag ends) and not
+  /// before the photo is shown.
+  void _reportChange() {
+    final onChanged = widget.onChanged;
+    if (onChanged == null || _image == null || _dragCorner != null) return;
+    onChanged(_snapshot(
+      null,
+      exactSize: _exactSize,
+      shownSize: widget.sizeTools ? _shownSize : null,
+      aspectWH: null,
+      corners: List.unmodifiable(_corners),
+      shape: _shape,
+    ));
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _reportChange();
+  }
+
   Future<void> _continue() async {
     if (_applying || _detecting || _enhancing || _image == null) return;
     final corners = List<Offset>.unmodifiable(_corners);
@@ -1073,31 +1171,13 @@ class _FrameCropViewState extends State<FrameCropView> {
     final shownSize = widget.sizeTools ? _shownSize : null;
     final aspectWH = aspectHW == null ? null : 1 / aspectHW;
     final fill = widget.outsideFill?.toARGB32();
-    FrameCropResult result(Uint8List? out) => FrameCropResult(
-          size: exactSize,
-          anchorSize: _sizeCorners == null ? null : _size,
-          anchorCorners:
-              _sizeCorners == null ? null : List.unmodifiable(_sizeCorners!),
-          anchorCandidate: _sizeCorners == null || _sizeBase == _manualShapeKey
-              ? null
-              : _sizeBase,
+    FrameCropResult result(Uint8List? out) => _snapshot(
+          out,
+          exactSize: exactSize,
           shownSize: shownSize,
-          outputAspectWH: out == null ? null : aspectWH,
-          outputBytes: out,
+          aspectWH: aspectWH,
           corners: corners,
-          quarterTurns: _turns,
-          baseCandidate: _base,
-          edited: _edited,
-          candidates: _candidates,
-          detectionDone: !_detecting,
-          enhanceOn: _enhanceOn,
-          enhancedBytes: _enhancedBytes,
-          enhancerRan: _enhancerRan,
-          photoIssue: _issue,
-          photoChecked: _photoChecked,
-          hintClosed: _hintClosed,
           shape: shape,
-          shapeOverrides: Map.unmodifiable(_shapeOverrides),
         );
 
     if (!ellipse && _turns == 0 && ZQuadMath.isFullImage(corners)) {
@@ -1184,11 +1264,18 @@ class _FrameCropViewState extends State<FrameCropView> {
             ),
           Expanded(child: _buildCanvas()),
           Container(
-            color: _theme.panelColor,
+            key: const Key('z_frame_panel'),
+            // The separator is the panel's top edge, with clear space on
+            // both sides: the size label ends well above it (see
+            // [FramePhotoLabelLayout]) and the chips start well below.
+            decoration: BoxDecoration(
+              color: _theme.panelColor,
+              border: Border(top: BorderSide(color: _theme.dividerColor)),
+            ),
             // No gap of its own at the bottom: the last row is Reset's
             // tap area (44 px, its text in the middle).
             padding: EdgeInsets.only(
-              top: 4,
+              top: FrameCropView.chipsTopGap,
               bottom: MediaQuery.paddingOf(context).bottom,
             ),
             child: Column(
@@ -1215,6 +1302,8 @@ class _FrameCropViewState extends State<FrameCropView> {
                 // one-line labels, so the row is a line lower.
                 FrameToolRow(
                   theme: _theme,
+                  // The separator sits above the chips instead.
+                  divider: false,
                   height: FrameToolRow.heightFor(_theme, labelLines: 1),
                   children: [
                     if (widget.onRetake != null)
@@ -1411,7 +1500,9 @@ class _FrameCropViewState extends State<FrameCropView> {
           math.max(
               0,
               canvas.height -
-                  (widget.sizeTools ? FramePhotoLabelLayout.reserved : 0)),
+                  (widget.sizeTools
+                      ? FramePhotoLabelLayout.reservedFor(canvas.height)
+                      : 0)),
         );
         final enhanceLabel = enhancer == null
             ? ''
@@ -1696,7 +1787,8 @@ class _HeaderLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_HeaderLayout oldDelegate) => false;
 }
 
-/// Row of [ZToolButton]s with a hairline above it.
+/// Row of [ZToolButton]s with a hairline above it (unless [divider] is
+/// off).
 class FrameToolRow extends StatelessWidget {
   final ZImageEditorTheme theme;
   final List<Widget> children;
@@ -1704,11 +1796,15 @@ class FrameToolRow extends StatelessWidget {
   /// 64 holds buttons with two-line labels.
   final double height;
 
+  /// The hairline above the row.
+  final bool divider;
+
   const FrameToolRow({
     super.key,
     required this.theme,
     required this.children,
     this.height = 64,
+    this.divider = true,
   });
 
   /// Height for buttons whose labels take [labelLines] lines.
@@ -1722,9 +1818,11 @@ class FrameToolRow extends StatelessWidget {
     return Container(
       height: height,
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
+      decoration: divider
+          ? BoxDecoration(
+              border: Border(top: BorderSide(color: theme.dividerColor)),
+            )
+          : null,
       child: Row(
         children: [for (final c in children) Expanded(child: c)],
       ),
@@ -1805,16 +1903,31 @@ class FramePhotoLabelLayout extends SingleChildLayoutDelegate {
   });
 
   /// From the canvas edge to the pill (10 px) at the sides, and to its tap
-  /// area above / below (the pill is 7 px inside it).
+  /// area above (the pill is 7 px inside it).
   static const double _marginX = 10;
   static const double _marginY = 3;
   static const double _gap = 4;
 
-  /// Canvas height taken by the bottom label at text scale 1.
+  /// From the bottom label's tap area down to the canvas edge (the
+  /// separator above the chips): the pill ends 26 px above it. On a
+  /// canvas lower than [roomyHeight] (a small phone with a hint showing)
+  /// the photo needs the room more: [_marginY] there.
+  static const double roomyBottomMargin = 19;
+  static const double roomyHeight = 240;
+
+  static double bottomMarginFor(double canvasHeight) =>
+      canvasHeight >= roomyHeight ? roomyBottomMargin : _marginY;
+
+  /// Canvas height the bottom label needs at least, at text scale 1.
   static const double reserved = _marginY + ZPhotoPill.minTapSize;
 
+  /// Canvas height taken by the bottom label on a canvas [canvasHeight]
+  /// high, at text scale 1.
+  static double reservedFor(double canvasHeight) =>
+      bottomMarginFor(canvasHeight) + ZPhotoPill.minTapSize;
+
   double _y(Size size, double height) =>
-      top ? _marginY : size.height - _marginY - height;
+      top ? _marginY : size.height - bottomMarginFor(size.height) - height;
 
   double _ideal(Size size, double width) =>
       top ? size.width - _marginX - width : (size.width - width) / 2;

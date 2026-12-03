@@ -118,6 +118,33 @@ void main() {
   });
 
   group('size on the photo', () {
+    testWidgets(
+        'the separator sits between the size and the chips, with '
+        'clear space on both sides; none above the tools', (tester) async {
+      await pumpStep(tester);
+      final panel =
+          tester.widget<Container>(find.byKey(const Key('z_frame_panel')));
+      final border = (panel.decoration! as BoxDecoration).border! as Border;
+      expect(border.top.color, designTheme.dividerColor);
+      final separator = rectOf(tester, const Key('z_frame_panel')).top;
+      expect(separator, moreOrLessEquals(rectOf(tester, canvasKey).bottom));
+      final pill = tester.getRect(pillOf(sizeKey));
+      expect(separator - pill.bottom, greaterThanOrEqualTo(24));
+      final chip = rectOf(tester, const Key('z_frame_chip_0'));
+      expect(chip.top - separator, greaterThanOrEqualTo(20));
+      final row = tester.widget<FrameToolRow>(find.byType(FrameToolRow));
+      expect(row.divider, isFalse);
+    });
+
+    testWidgets('a low canvas keeps the size close to its edge',
+        (tester) async {
+      await pumpStep(tester, size: const Size(360, 460));
+      final canvas = rectOf(tester, canvasKey);
+      expect(canvas.height, lessThan(FramePhotoLabelLayout.roomyHeight));
+      final pill = tester.getRect(pillOf(sizeKey));
+      expect(canvas.bottom - pill.bottom, moreOrLessEquals(10, epsilon: 2));
+    });
+
     testWidgets('bottom centre of the canvas, above the chips', (tester) async {
       await pumpStep(tester);
       final canvas = rectOf(tester, canvasKey);
@@ -131,8 +158,9 @@ void main() {
       expect(
           canvas.contains(tap.bottomRight - const Offset(0.01, 0.01)), isTrue);
       expect(tap.center.dx, moreOrLessEquals(canvas.center.dx, epsilon: 0.5));
-      // About 10 px above the canvas bottom, 28–32 px tall, 44 px to tap.
-      expect(canvas.bottom - pill.bottom, moreOrLessEquals(10, epsilon: 2));
+      // Clear of the separator below it (the canvas bottom): 26 px above,
+      // 28–32 px tall, 44 px to tap.
+      expect(canvas.bottom - pill.bottom, moreOrLessEquals(26, epsilon: 2));
       expect(pill.height, inInclusiveRange(28, 32));
       expect(tap.height, greaterThanOrEqualTo(44));
       expect(tap.width, greaterThanOrEqualTo(44));
