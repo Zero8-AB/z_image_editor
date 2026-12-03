@@ -1342,8 +1342,11 @@ class _FrameCropViewState extends State<FrameCropView> {
           for (final h in handles)
             Rect.fromCenter(center: h, width: hit, height: hit),
         ];
-        final lines =
-            widget.sizeTools && _theme.showMeasurements ? _shownSize : null;
+        // No lines while the outline is searched for: the size of the
+        // provisional full-photo outline would only be replaced.
+        final lines = widget.sizeTools && _theme.showMeasurements && !_detecting
+            ? _shownSize
+            : null;
         // The width line stays above the size label.
         final lineBounds = Size(
           canvas.width,
