@@ -462,6 +462,12 @@ ZImageEditor._onFrameContinue
 * **Editing.** Dragging keeps the quad convex, clockwise and ≥ 0.25 % of the
   image; the chip shows "· edited". Reset returns to the first candidate and
   no turn; Full photo selects the whole image.
+* **Initial outline.** `initialOutline` (from `ZImageEditor.initialFrameOutlines`,
+  per image; ignored unless valid like a dragged quad) replaces the full
+  photo as the outline without a chip: it is shown while the detector runs
+  (no chips, size or lines yet; Next disabled), replaced by the pre-selected
+  candidate unless the user moved the outline meanwhile, and kept when no
+  candidate is found; Reset then returns to it. Not used when reopened.
 * **Back to frame.** The editor header shows "‹ Frame" instead of Cancel; it
   reopens the step with the previous `FrameCropResult` (no re-detection).
   Cancel in a reopened step returns to the editor unchanged; Next replaces the

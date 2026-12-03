@@ -121,6 +121,22 @@ class ZImageEditor extends StatefulWidget {
   /// Texts of the frame step.
   final ZFrameCropLabels frameCropLabels;
 
+  /// Outlines to start the frame step with instead of the full photo, one
+  /// per image (same order as [imageFiles] / [imageBytesList]; a missing or
+  /// null entry starts with the full photo), e.g. one already found in a
+  /// live camera preview. Each is four normalized corners (0..1 on both
+  /// axes, in the image as displayed, i.e. after EXIF orientation),
+  /// top-left, top-right, bottom-right, bottom-left, like
+  /// [ZFrameCandidate.corners].
+  ///
+  /// The outline is shown while [frameDetector] runs (no size and no chips
+  /// yet, Next disabled) and replaced by the detector's outlines when it
+  /// finds some. When it finds nothing (or there is no detector) the outline
+  /// stays selected, and Reset returns to it. Invalid outlines (not four
+  /// finite points within 0..1, not convex and clockwise, or smaller than
+  /// 0.25 % of the image) are ignored. Not used when the step is reopened.
+  final List<List<Offset>?>? initialFrameOutlines;
+
   /// Show the artwork-size tools in the frame step: the Size button, red
   /// measurement lines (with [ZImageEditorTheme.showMeasurements]) and the
   /// size sheet; the straightened image then keeps the real shape.
@@ -256,6 +272,7 @@ class ZImageEditor extends StatefulWidget {
     this.startWithFrameCrop,
     this.imageEnhancer,
     this.frameCropLabels = const ZFrameCropLabels(),
+    this.initialFrameOutlines,
     this.theme = const ZImageEditorTheme(),
     this.enableSizeTools = false,
     this.artworkSize,
@@ -719,6 +736,14 @@ class _ZImageEditorState extends State<ZImageEditor> {
     }
   }
 
+  /// The current image's entry of [ZImageEditor.initialFrameOutlines].
+  List<Offset>? get _initialFrameOutline {
+    final outlines = widget.initialFrameOutlines;
+    return outlines == null || _currentIndex >= outlines.length
+        ? null
+        : outlines[_currentIndex];
+  }
+
   Widget _buildFrameStep() {
     final previous = _frameResults[_currentIndex];
     return FutureBuilder<Uint8List>(
@@ -754,6 +779,7 @@ class _ZImageEditorState extends State<ZImageEditor> {
           previous: previous,
           sizeTools: widget.enableSizeTools,
           knownSize: widget.artworkSize,
+          initialOutline: _initialFrameOutline,
           sizeLabels: widget.sizeSheetLabels,
           photoChecker: widget.photoChecker,
           hintLabels: widget.photoHintLabels,
