@@ -161,6 +161,31 @@ class _AspectMemo {
 /// Key of the hand-made / full-photo outline in the shape overrides.
 const int _manualShapeKey = -1;
 
+/// Smallest outline (share of the image's area) a drag may leave.
+const double _minOutlineArea = 0.0025;
+
+/// How far (normalized) a given outline's corner may lie outside the image
+/// and still be used, moved onto its edge (e.g. rounding in a live preview).
+const double _outlineEdgeTolerance = 0.02;
+
+/// [corners] when they are a usable outline (four finite points within
+/// [_outlineEdgeTolerance] of 0..1, clamped into it; convex, clockwise TL,
+/// TR, BR, BL, at least [_minOutlineArea]); else null.
+List<Offset>? _validOutline(List<Offset>? corners) {
+  if (corners == null || corners.length != 4) return null;
+  const lo = -_outlineEdgeTolerance, hi = 1 + _outlineEdgeTolerance;
+  for (final p in corners) {
+    if (!p.dx.isFinite || !p.dy.isFinite) return null;
+    if (p.dx < lo || p.dx > hi || p.dy < lo || p.dy > hi) return null;
+  }
+  final clamped = [for (final p in corners) ZQuadMath.clampUnit(p)];
+  if (!ZQuadMath.isConvex(clamped, clockwiseOnly: true) ||
+      ZQuadMath.area(clamped) < _minOutlineArea) {
+    return null;
+  }
+  return List.unmodifiable(clamped);
+}
+
 /// The "choose the painting's rectangle" step: the photo with a draggable
 /// four-corner outline, up to [kMaxFrameCandidates] detector outlines as
 /// chips, and a tool row (Retake when [onRetake] is set, Rotate, Full
@@ -197,6 +222,22 @@ class FrameCropView extends StatefulWidget {
   final ZArtworkSize? knownSize;
   final ZSizeSheetLabels sizeLabels;
 
+  /// An outline to start with instead of the full photo, e.g. one already
+  /// found in a live camera preview: four normalized corners (0..1 on both
+  /// axes, in the image as displayed, i.e. after EXIF orientation),
+  /// top-left, top-right, bottom-right, bottom-left, like
+  /// [ZFrameCandidate.corners].
+  ///
+  /// It is shown, with its handles, while [detector] runs and is replaced
+  /// by the detector's outlines when it finds some (unless the user moved
+  /// the outline meanwhile, as with the full photo). When the detector
+  /// finds nothing (or there is none) it stays selected, and Reset returns
+  /// to it. Not used when [previous] is given. Corners up to 0.02 outside
+  /// 0..1 are moved onto the image's edge; the outline is ignored when
+  /// invalid (not four finite points, a corner further outside, not
+  /// convex and clockwise, or smaller than 0.25 % of the image).
+  final List<Offset>? initialOutline;
+
   /// Checks the photo after detection and shows at most one hint.
   final ZPhotoChecker? photoChecker;
   final ZPhotoHintLabels hintLabels;
@@ -230,6 +271,7 @@ class FrameCropView extends StatefulWidget {
     this.warp,
     this.sizeTools = false,
     this.knownSize,
+    this.initialOutline,
     this.sizeLabels = const ZSizeSheetLabels(),
     this.photoChecker,
     this.hintLabels = const ZPhotoHintLabels(),
@@ -282,6 +324,19 @@ class _FrameCropViewState extends State<FrameCropView> {
 
   /// Chip the outline came from; null = full photo or hand-made.
   int? _base;
+
+  /// [FrameCropView.initialOutline] when valid, in the unturned image.
+  late final List<Offset>? _initialOutline =
+      _validOutline(widget.initialOutline);
+
+  /// The outline without a chip, in the turned view: the initial outline
+  /// when one was given, else the full photo.
+  List<Offset> get _fallbackCorners {
+    final initial = _initialOutline;
+    return initial == null
+        ? ZQuadMath.fullImage
+        : ZQuadMath.rotateQuad(initial, _turns);
+  }
 
   /// Whether the outline was dragged since choosing [_base].
   bool _edited = false;
@@ -407,7 +462,10 @@ class _FrameCropViewState extends State<FrameCropView> {
       _shapeOverrides.isNotEmpty ||
       _edited ||
       _base != _defaultBase ||
-      (_defaultBase == null && !ZQuadMath.isFullImage(_corners));
+      (_defaultBase == null &&
+          (_initialOutline == null
+              ? !ZQuadMath.isFullImage(_corners)
+              : !ZQuadMath.isSame(_corners, _fallbackCorners)));
 
   @override
   void initState() {
@@ -431,6 +489,8 @@ class _FrameCropViewState extends State<FrameCropView> {
       _photoChecked = previous.photoChecked;
       _hintClosed = previous.hintClosed;
       _shapeOverrides = Map.of(previous.shapeOverrides);
+    } else if (_initialOutline != null) {
+      _corners = List.of(_initialOutline!);
     }
     final known = widget.knownSize;
     if (_size == null && known != null && !known.isUnknown) {
@@ -924,8 +984,7 @@ class _FrameCropViewState extends State<FrameCropView> {
     if (!_userTouched) {
       _base = _defaultBase;
       _edited = false;
-      _corners =
-          _base == null ? ZQuadMath.fullImage : _candidateCorners(_base!);
+      _corners = _base == null ? _fallbackCorners : _candidateCorners(_base!);
     }
     if (_tieMeasuredSize && _defaultBase != null) {
       _tieMeasuredSize = false;
@@ -973,8 +1032,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       _shapeOverrides = {};
       _base = _defaultBase;
       _edited = false;
-      _corners =
-          _base == null ? ZQuadMath.fullImage : _candidateCorners(_base!);
+      _corners = _base == null ? _fallbackCorners : _candidateCorners(_base!);
       _keepTie();
     });
   }
@@ -990,7 +1048,7 @@ class _FrameCropViewState extends State<FrameCropView> {
     }
     // Keep a sane, non-mirrored outline of a minimum size.
     if (!ZQuadMath.isConvex(moved, clockwiseOnly: true) ||
-        ZQuadMath.area(moved) < 0.0025) {
+        ZQuadMath.area(moved) < _minOutlineArea) {
       return;
     }
     // The outline a size was given for keeps it while it is dragged.
@@ -1342,8 +1400,11 @@ class _FrameCropViewState extends State<FrameCropView> {
           for (final h in handles)
             Rect.fromCenter(center: h, width: hit, height: hit),
         ];
-        final lines =
-            widget.sizeTools && _theme.showMeasurements ? _shownSize : null;
+        // No lines while the outline is searched for: the size of the
+        // provisional full-photo outline would only be replaced.
+        final lines = widget.sizeTools && _theme.showMeasurements && !_detecting
+            ? _shownSize
+            : null;
         // The width line stays above the size label.
         final lineBounds = Size(
           canvas.width,

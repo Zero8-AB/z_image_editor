@@ -333,6 +333,16 @@ ZImageEditor(
 - Candidates are shown in the order returned (max. 3). The one with
   `preselected: true` (else the first) is selected at start and by Reset. Tapping the photo cycles through them and the full photo.
 - Errors or an empty list fall back to dragging the corners by hand.
+- `initialFrameOutlines` (one entry per image, `null` for none) starts the
+  step with an outline the app already has, e.g. from a live camera
+  preview, instead of the full photo: normalized corners like
+  `ZFrameCandidate.corners` (0..1, EXIF orientation applied, TL, TR, BR,
+  BL). It is shown while the detector runs and replaced by the detector's
+  outlines; when the detector finds nothing it stays selected (Reset
+  returns to it). Corners up to 0.02 outside 0..1 are moved onto the
+  image's edge; invalid outlines (not four finite points, a corner further
+  outside, not convex and clockwise, or under 0.25 % of the image) are
+  ignored.
 - `startWithFrameCrop: true` shows the step without a detector (manual
   corners); `false` hides it even with a detector. Without either, the editor
   behaves exactly as before.
