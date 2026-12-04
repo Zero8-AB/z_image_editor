@@ -48,6 +48,7 @@ class _Host {
   final reports = <FrameCropResult>[];
   FrameCropResult? result;
   bool cancelled = false;
+  bool retaken = false;
 }
 
 Future<_Host> _pump(
@@ -56,6 +57,7 @@ Future<_Host> _pump(
   ZImageEnhancer? enhancer,
   FrameCropResult? previous,
   FrameWarpFunction? warp,
+  bool retake = false,
 }) async {
   final host = _Host();
   tester.view.physicalSize = const Size(390, 844);
@@ -70,6 +72,7 @@ Future<_Host> _pump(
         enhancer: enhancer,
         previous: previous,
         onCancel: () => host.cancelled = true,
+        onRetake: retake ? () => host.retaken = true : null,
         onContinue: (r) => host.result = r,
         onChanged: host.reports.add,
         warp: warp ?? (b, c) async => Uint8List.fromList([1, 2, 3]),
@@ -190,5 +193,56 @@ void main() {
     expect(small.enhancedBytes, isNull);
     expect(small.enhancerRan, isFalse, reason: 'the fix runs again on reopen');
     expect(small.enhanceOn, isTrue);
+  });
+
+  testWidgets(
+      'Cancel while Next waits for the fix drops that Next, also when '
+      'the host keeps the step up', (tester) async {
+    final fix = _SlowEnhancer();
+    final host = await _pump(tester, detector: _Detector(), enhancer: fix);
+    await tester.tap(find.byKey(const Key('z_frame_continue')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('z_frame_cancel')));
+    await tester.pump();
+    fix.completer.complete(null);
+    await settleAsync(tester, 8);
+    expect(host.cancelled, isTrue);
+    expect(host.result, isNull, reason: 'the step is still mounted');
+    expect(next(tester).onPressed, isNotNull, reason: 'Next works again');
+    await tester.tap(find.byKey(const Key('z_frame_continue')));
+    await settleAsync(tester, 8);
+    expect(host.result, isNotNull);
+  });
+
+  testWidgets('Retake while Next waits for the fix drops that Next',
+      (tester) async {
+    final fix = _SlowEnhancer();
+    final host = await _pump(
+      tester,
+      detector: _Detector(),
+      enhancer: fix,
+      retake: true,
+    );
+    await tester.tap(find.byKey(const Key('z_frame_continue')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('z_frame_retake')));
+    await tester.pump();
+    fix.completer.complete(null);
+    await settleAsync(tester, 8);
+    expect(host.retaken, isTrue);
+    expect(host.result, isNull);
+  });
+
+  test('withoutOutput: a fix that ran and found nothing stays "ran"', () {
+    final state = FrameCropResult(
+      outputBytes: Uint8List.fromList([1]),
+      corners: ZQuadMath.fullImage,
+      candidates: const [],
+      enhanceOn: true,
+      enhancerRan: true,
+    );
+    final small = state.withoutOutput(dropEnhanced: true);
+    expect(small.outputBytes, isNull);
+    expect(small.enhancerRan, isTrue, reason: 'nothing to run again for');
   });
 }
