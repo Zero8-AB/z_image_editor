@@ -132,33 +132,39 @@ class FrameCropResult {
     this.enhancerRan = false,
   });
 
-  /// This state without [outputBytes] (the straightened image, the
-  /// largest part): enough to reopen the step with, e.g. for a host that
-  /// keeps the state of several photos in memory.
-  FrameCropResult withoutOutput() => outputBytes == null
-      ? this
-      : FrameCropResult(
-          shape: shape,
-          shapeOverrides: shapeOverrides,
-          photoIssue: photoIssue,
-          photoChecked: photoChecked,
-          hintClosed: hintClosed,
-          size: size,
-          anchorSize: anchorSize,
-          anchorCorners: anchorCorners,
-          anchorCandidate: anchorCandidate,
-          shownSize: shownSize,
-          outputBytes: null,
-          corners: corners,
-          candidates: candidates,
-          quarterTurns: quarterTurns,
-          detectionDone: detectionDone,
-          baseCandidate: baseCandidate,
-          edited: edited,
-          enhanceOn: enhanceOn,
-          enhancedBytes: enhancedBytes,
-          enhancerRan: enhancerRan,
-        );
+  /// This state without [outputBytes] (the straightened image): enough to
+  /// reopen the step with, e.g. for a host that keeps the state of
+  /// several photos in memory.
+  ///
+  /// [enhancedBytes] stays (a full-size encoded image once the one-tap fix
+  /// has run), so the step reopens with the fix in place. With
+  /// [dropEnhanced] it is left out too and the fix runs again on reopen:
+  /// the state is then small.
+  FrameCropResult withoutOutput({bool dropEnhanced = false}) =>
+      outputBytes == null && !(dropEnhanced && enhancedBytes != null)
+          ? this
+          : FrameCropResult(
+              shape: shape,
+              shapeOverrides: shapeOverrides,
+              photoIssue: photoIssue,
+              photoChecked: photoChecked,
+              hintClosed: hintClosed,
+              size: size,
+              anchorSize: anchorSize,
+              anchorCorners: anchorCorners,
+              anchorCandidate: anchorCandidate,
+              shownSize: shownSize,
+              outputBytes: null,
+              corners: corners,
+              candidates: candidates,
+              quarterTurns: quarterTurns,
+              detectionDone: detectionDone,
+              baseCandidate: baseCandidate,
+              edited: edited,
+              enhanceOn: enhanceOn,
+              enhancedBytes: dropEnhanced ? null : enhancedBytes,
+              enhancerRan: dropEnhanced ? false : enhancerRan,
+            );
 
   /// What the step saw (frame, mat, glass, shape), or null when the
   /// detector did not run or found no outline.
@@ -393,6 +399,24 @@ class _FrameCropViewState extends State<FrameCropView> {
   int? _dragCorner;
   bool _applying = false;
 
+  /// Next was pressed while the one-tap fix runs and waits for it: Next
+  /// shows busy, everything else (Cancel above all) stays usable, since
+  /// nothing ends a fix that hangs.
+  bool _waitingForFix = false;
+
+  /// Set around a setState that changes nothing the host keeps (the busy
+  /// flags): no report for it (see [_reportChange]).
+  bool _silent = false;
+
+  void _setBusy(VoidCallback fn) {
+    _silent = true;
+    try {
+      setState(fn);
+    } finally {
+      _silent = false;
+    }
+  }
+
   /// Exact size (details, measured or confirmed), or a rough one given
   /// from outside (a [FrameCropView.knownSize] that is not exact: shown
   /// with "≈", see [_roughSize]); null = estimate from the photo only.
@@ -524,7 +548,13 @@ class _FrameCropViewState extends State<FrameCropView> {
       _corners = List.of(previous.corners);
       _base = previous.baseCandidate;
       _edited = previous.edited;
-      _userTouched = true;
+      // A state from before detection finished in which the user changed
+      // nothing is a fresh start: the detector's outline applies.
+      _userTouched = previous.detectionDone ||
+          previous.edited ||
+          previous.quarterTurns != 0 ||
+          previous.baseCandidate != null ||
+          previous.shapeOverrides.isNotEmpty;
       _enhanceOn = previous.enhanceOn;
       if (previous.anchorSize != null && previous.anchorCorners != null) {
         _size = previous.anchorSize;
@@ -1152,11 +1182,16 @@ class _FrameCropViewState extends State<FrameCropView> {
       );
 
   /// Tells the host how the step stands (see [FrameCropView.onChanged]).
-  /// Not while a corner is dragged (reported when the drag ends) and not
-  /// before the photo is shown.
+  /// Not while a corner is dragged (reported when the drag ends), not
+  /// before the photo is shown, not for the busy flags ([_setBusy]), and
+  /// not while the detector still runs on a step the user has not
+  /// touched: such a state holds nothing to come back to, and reopened
+  /// with it the step would keep the full photo over the detector's
+  /// outline.
   void _reportChange() {
     final onChanged = widget.onChanged;
     if (onChanged == null || _image == null || _dragCorner != null) return;
+    if (_silent || (_detecting && !_userTouched)) return;
     onChanged(_snapshot(
       null,
       exactSize: _exactSize,
@@ -1174,16 +1209,20 @@ class _FrameCropViewState extends State<FrameCropView> {
   }
 
   Future<void> _continue() async {
-    if (_applying || _detecting || _image == null) return;
-    // Next during the one-tap fix: it waits for the fix here (busy), so
-    // the fix is in the result without holding the button back.
+    if (_applying || _waitingForFix || _detecting || _image == null) return;
+    // Next during the one-tap fix: it waits for the fix here (Next shows
+    // busy), so the fix is in the result without holding the button back.
+    // Cancel and the tools stay usable meanwhile; what is on screen when
+    // the fix is done is what goes on.
     final fixing = _enhanceRun;
     if (_enhancing && fixing != null) {
-      setState(() => _applying = true);
-      await fixing;
-      if (!mounted) return;
-      setState(() => _applying = false);
-      if (_image == null) return;
+      _setBusy(() => _waitingForFix = true);
+      try {
+        await fixing;
+      } finally {
+        if (mounted) _setBusy(() => _waitingForFix = false);
+      }
+      if (!mounted || _image == null) return;
     }
     final corners = List<Offset>.unmodifiable(_corners);
     final enhanced = _enhanceOn ? _enhancedBytes : null;
@@ -1208,7 +1247,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       widget.onContinue(result(enhanced));
       return;
     }
-    setState(() => _applying = true);
+    _setBusy(() => _applying = true);
     try {
       // Output order follows the screen; map the corners back into the
       // unturned image so the warp also applies the turn.
@@ -1255,7 +1294,8 @@ class _FrameCropViewState extends State<FrameCropView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _applying = false);
+      // No report: the last one on Next is the one with the image.
+      if (mounted) _setBusy(() => _applying = false);
     }
   }
 
@@ -1273,10 +1313,12 @@ class _FrameCropViewState extends State<FrameCropView> {
             title: labels.title,
             cancelLabel: widget.cancelLabel,
             continueLabel: labels.continueLabel,
-            busy: _applying || _detecting,
+            busy: _applying || _waitingForFix || _detecting,
             onCancel: _applying ? null : widget.onCancel,
             onContinue:
-                _applying || _detecting || _image == null ? null : _continue,
+                _applying || _waitingForFix || _detecting || _image == null
+                    ? null
+                    : _continue,
           ),
           if (_issue != null && !_hintClosed)
             // Capped so the photo keeps its room on small phones with large

@@ -158,8 +158,12 @@ class ZImageEditor extends StatefulWidget {
   /// detection finishing; [FrameCropResult.outputBytes] is null in
   /// these) and on Next (with the straightened image). A host that
   /// closes the editor and opens it again on the same image passes the
-  /// last one as [initialFrameStates] to continue where the user was;
-  /// [FrameCropResult.withoutOutput] keeps it small.
+  /// last one as [initialFrameStates] to continue where the user was.
+  /// Nothing is reported while the detector still runs on a step the
+  /// user has not touched, and nothing after the report on Next.
+  /// [FrameCropResult.withoutOutput] drops the straightened image; with
+  /// `dropEnhanced: true` also the one-tap fix's full-size image (the fix
+  /// then runs again on reopen).
   final void Function(int index, FrameCropResult state)? onFrameStateChanged;
 
   /// Show the artwork-size tools in the frame step: the Size button, red
