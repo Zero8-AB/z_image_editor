@@ -163,7 +163,10 @@ class FrameCropResult {
               edited: edited,
               enhanceOn: enhanceOn,
               enhancedBytes: dropEnhanced ? null : enhancedBytes,
-              enhancerRan: dropEnhanced ? false : enhancerRan,
+              // A fix that ran and found nothing has nothing to drop: it
+              // stays "ran", so it does not run again on reopen.
+              enhancerRan:
+                  dropEnhanced && enhancedBytes != null ? false : enhancerRan,
             );
 
   /// What the step saw (frame, mat, glass, shape), or null when the
@@ -403,6 +406,21 @@ class _FrameCropViewState extends State<FrameCropView> {
   /// shows busy, everything else (Cancel above all) stays usable, since
   /// nothing ends a fix that hangs.
   bool _waitingForFix = false;
+
+  /// Counts Cancel and Retake. A Next that waits for the fix goes on only
+  /// when neither was pressed meanwhile: the host may keep this view up
+  /// for a moment after them (a "discard?" dialog, the pop animation).
+  int _left = 0;
+
+  void _cancel() {
+    _left++;
+    widget.onCancel();
+  }
+
+  void _retake() {
+    _left++;
+    widget.onRetake?.call();
+  }
 
   /// Set around a setState that changes nothing the host keeps (the busy
   /// flags): no report for it (see [_reportChange]).
@@ -1216,13 +1234,14 @@ class _FrameCropViewState extends State<FrameCropView> {
     // the fix is done is what goes on.
     final fixing = _enhanceRun;
     if (_enhancing && fixing != null) {
+      final left = _left;
       _setBusy(() => _waitingForFix = true);
       try {
         await fixing;
       } finally {
         if (mounted) _setBusy(() => _waitingForFix = false);
       }
-      if (!mounted || _image == null) return;
+      if (!mounted || _image == null || left != _left) return;
     }
     final corners = List<Offset>.unmodifiable(_corners);
     final enhanced = _enhanceOn ? _enhancedBytes : null;
@@ -1314,7 +1333,7 @@ class _FrameCropViewState extends State<FrameCropView> {
             cancelLabel: widget.cancelLabel,
             continueLabel: labels.continueLabel,
             busy: _applying || _waitingForFix || _detecting,
-            onCancel: _applying ? null : widget.onCancel,
+            onCancel: _applying ? null : _cancel,
             onContinue:
                 _applying || _waitingForFix || _detecting || _image == null
                     ? null
@@ -1336,9 +1355,8 @@ class _FrameCropViewState extends State<FrameCropView> {
                   theme: _theme,
                   labels: widget.hintLabels,
                   issue: _issue!,
-                  onRetake: widget.onRetake == null || _applying
-                      ? null
-                      : widget.onRetake,
+                  onRetake:
+                      widget.onRetake == null || _applying ? null : _retake,
                   onUseAnyway: _closeHint,
                   onDismiss: _closeHint,
                 ),
@@ -1395,7 +1413,7 @@ class _FrameCropViewState extends State<FrameCropView> {
                         icon: ZLineIconKind.camera,
                         label: labels.retakeLabel,
                         labelLines: 1,
-                        onTap: _applying ? null : widget.onRetake,
+                        onTap: _applying ? null : _retake,
                       ),
                     ZToolButton(
                       key: const Key('z_frame_rotate'),
