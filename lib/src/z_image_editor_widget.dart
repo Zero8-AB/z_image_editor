@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:z_image_editor/src/controller/image_editor_controller.dart';
 import 'package:z_image_editor/src/frame/artwork_size.dart';
 import 'package:z_image_editor/src/frame/frame_crop_view.dart';
+import 'package:z_image_editor/src/frame/perspective_warp.dart';
 import 'package:z_image_editor/src/frame/size_sheet.dart';
 import 'package:z_image_editor/src/frame/photo_hint_banner.dart';
 import 'package:z_image_editor/src/frame/photo_quality.dart';
@@ -117,6 +118,10 @@ class ZImageEditor extends StatefulWidget {
   /// Optional one-tap fix (e.g. reflection removal) offered as a toggle in the
   /// frame step, on by default. Only used when the frame step is shown.
   final ZImageEnhancer? imageEnhancer;
+
+  /// The host's faster way to straighten the photo in the frame step (see
+  /// [ZFrameWarper]); null uses the built-in one.
+  final ZFrameWarper? frameWarper;
 
   /// Texts of the frame step.
   final ZFrameCropLabels frameCropLabels;
@@ -291,6 +296,7 @@ class ZImageEditor extends StatefulWidget {
     this.frameDetector,
     this.startWithFrameCrop,
     this.imageEnhancer,
+    this.frameWarper,
     this.frameCropLabels = const ZFrameCropLabels(),
     this.initialFrameOutlines,
     this.initialFrameStates,
@@ -802,6 +808,7 @@ class _ZImageEditorState extends State<ZImageEditor> {
           imageBytes: bytes,
           detector: widget.frameDetector,
           enhancer: widget.imageEnhancer,
+          warper: widget.frameWarper,
           labels: widget.frameCropLabels,
           theme: widget.theme,
           cancelLabel: _frameCancelLabel,

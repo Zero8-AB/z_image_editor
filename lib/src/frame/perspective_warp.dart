@@ -374,6 +374,46 @@ class ZPerspectiveWarp {
   }
 }
 
+/// What the frame step asks a [ZFrameWarper] to straighten: the same
+/// arguments [ZPerspectiveWarp.warpBytes] takes.
+class ZFrameWarpRequest {
+  const ZFrameWarpRequest({
+    required this.bytes,
+    required this.corners,
+    this.jpegQuality = 95,
+    this.maxSide = ZPerspectiveWarp.defaultMaxOutputSide,
+    this.aspectWH,
+    this.ellipse = false,
+    this.outsideFill,
+  });
+
+  /// The encoded photo.
+  final Uint8List bytes;
+
+  /// Normalized corners in the EXIF-oriented image, output order TL, TR,
+  /// BR, BL.
+  final List<Offset> corners;
+  final int jpegQuality;
+
+  /// Cap on the output's longer side (see [ZQuadMath.warpOutputSize]).
+  final int? maxSide;
+
+  /// Width / height the output must have, or null for the quad's own.
+  final double? aspectWH;
+
+  /// Only the ellipse inscribed in the output is kept.
+  final bool ellipse;
+
+  /// 0xAARRGGBB outside the ellipse when the result can't be transparent.
+  final int? outsideFill;
+}
+
+/// A host's own, faster way to straighten the photo (e.g. a native image
+/// library). Null, or an error, hands the request to
+/// [ZPerspectiveWarp.warpBytes]: a host only needs to cover the cases it
+/// is good at.
+typedef ZFrameWarper = Future<Uint8List?> Function(ZFrameWarpRequest request);
+
 /// Decoded straight RGBA pixels (see [ZPerspectiveWarp.decodeWithEngine]).
 class ZRgbaPixels {
   final Uint8List rgba;

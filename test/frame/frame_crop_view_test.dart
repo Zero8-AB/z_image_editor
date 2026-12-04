@@ -436,36 +436,94 @@ void main() {
       expect(next(tester).busy, isFalse);
     });
 
-    testWidgets('Next is disabled while the enhancer runs', (tester) async {
+    testWidgets('Next can be pressed while the enhancer runs', (tester) async {
       final enh = SlowEnhancer();
       await pumpFrame(tester, enhancer: enh);
-      expect(next(tester).onPressed, isNull);
+      expect(next(tester).onPressed, isNotNull);
+      expect(next(tester).busy, isFalse);
       enh.completer.complete(null);
       await settleAsync(tester, 3);
       expect(next(tester).onPressed, isNotNull);
     });
 
-    testWidgets('Next stays disabled until the enhanced image is decoded',
+    testWidgets('Next during the enhancer waits for it and uses its result',
         (tester) async {
       final enh = SlowEnhancer();
       final fixed = testPng(w: 300, h: 400);
       final h = await pumpFrame(tester,
           detector: FakeDetector(threeCandidates), enhancer: enh);
-      enh.completer.complete(fixed);
-      // The enhancer is done but its output is not decoded yet.
+      await tester.tap(find.byKey(const Key('z_frame_continue')));
       await tester.pump();
-      expect(next(tester).onPressed, isNull);
+      // Waiting for the fix: busy, nothing handed on yet.
+      expect(h.result, isNull);
+      expect(next(tester).busy, isTrue);
+      enh.completer.complete(fixed);
+      await settleAsync(tester, 8);
+      expect(h.result, isNotNull);
+      expect(identical(h.warpedSource, fixed), isTrue);
+      expect(h.result!.enhanceOn, isTrue);
+    });
+
+    testWidgets('Next during an enhancer that finds nothing uses the photo',
+        (tester) async {
+      final enh = SlowEnhancer();
+      final source = testPng();
+      final h = await pumpFrame(tester,
+          detector: FakeDetector(threeCandidates),
+          enhancer: enh,
+          bytes: source);
       await tester.tap(find.byKey(const Key('z_frame_continue')));
       await tester.pump();
       expect(h.result, isNull);
-      await settleAsync(tester, 5);
-      expect(next(tester).onPressed, isNotNull);
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const Key('z_frame_continue')));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      });
-      await tester.pump();
-      expect(identical(h.warpedSource, fixed), isTrue);
+      enh.completer.complete(null);
+      await settleAsync(tester, 8);
+      expect(h.result, isNotNull);
+      expect(identical(h.warpedSource, source), isTrue);
+    });
+
+    testWidgets('the host warper is tried first; null goes to the built-in',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final takes in [true, false]) {
+        ZFrameWarpRequest? asked;
+        FrameCropResult? result;
+        await tester.runAsync(() async {
+          await tester.pumpWidget(MaterialApp(
+            home: FrameCropView(
+              key: ValueKey(takes),
+              imageBytes: testPng(),
+              detector: FakeDetector(threeCandidates),
+              onCancel: () {},
+              onContinue: (r) => result = r,
+              warper: (request) async {
+                asked = request;
+                return takes ? Uint8List.fromList([7, 7]) : null;
+              },
+            ),
+          ));
+          for (var i = 0; i < 20; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            await tester.pump();
+          }
+          await tester.tap(find.byKey(const Key('z_frame_continue')));
+          for (var i = 0; i < 40 && result == null; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            await tester.pump();
+          }
+        });
+        expect(asked, isNotNull);
+        expect(asked!.corners, hasLength(4));
+        expect(asked!.ellipse, isFalse);
+        expect(result, isNotNull);
+        if (takes) {
+          expect(result!.outputBytes, [7, 7]);
+        } else {
+          // The built-in warp: a real encoded image.
+          expect(result!.outputBytes!.length, greaterThan(20));
+        }
+      }
     });
 
     testWidgets('reopened: Next waits for the cached enhanced image',

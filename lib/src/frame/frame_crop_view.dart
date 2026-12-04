@@ -281,6 +281,10 @@ class FrameCropView extends StatefulWidget {
   /// Defaults to [ZPerspectiveWarp.warpBytes].
   final FrameWarpFunction? warp;
 
+  /// The host's faster straightening, tried first; what it does not take
+  /// (null, or an error) goes to [ZPerspectiveWarp.warpBytes].
+  final ZFrameWarper? warper;
+
   /// Colour outside a round / oval outline when the result can't keep
   /// transparency (e.g. the editor saves JPEG). Null: transparent.
   final Color? outsideFill;
@@ -308,6 +312,7 @@ class FrameCropView extends StatefulWidget {
     this.enableMagnifyingGlass = true,
     this.previous,
     this.warp,
+    this.warper,
     this.sizeTools = false,
     this.knownSize,
     this.initialOutline,
@@ -351,6 +356,9 @@ class _FrameCropViewState extends State<FrameCropView> {
 
   // Enhancer: original and fixed versions are both kept for instant switching.
   bool _enhancing = false;
+
+  /// The running one-tap fix, for a Next pressed meanwhile.
+  Future<void>? _enhanceRun;
   bool _enhancerRan = false;
   Uint8List? _enhancedBytes;
   ui.Image? _enhancedImage;
@@ -552,7 +560,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       _enhancerRan = true;
       if (previous.enhancedBytes != null) {
         _enhancing = true;
-        _useEnhanced(previous.enhancedBytes!).whenComplete(() {
+        _enhanceRun = _useEnhanced(previous.enhancedBytes!).whenComplete(() {
           if (mounted) setState(() => _enhancing = false);
         });
       }
@@ -969,7 +977,13 @@ class _FrameCropViewState extends State<FrameCropView> {
 
   void _closeHint() => setState(() => _hintClosed = true);
 
-  Future<void> _enhance() async {
+  Future<void> _enhance() {
+    final run = _runEnhance();
+    _enhanceRun = run;
+    return run;
+  }
+
+  Future<void> _runEnhance() async {
     setState(() => _enhancing = true);
     Uint8List? fixed;
     try {
@@ -1160,7 +1174,17 @@ class _FrameCropViewState extends State<FrameCropView> {
   }
 
   Future<void> _continue() async {
-    if (_applying || _detecting || _enhancing || _image == null) return;
+    if (_applying || _detecting || _image == null) return;
+    // Next during the one-tap fix: it waits for the fix here (busy), so
+    // the fix is in the result without holding the button back.
+    final fixing = _enhanceRun;
+    if (_enhancing && fixing != null) {
+      setState(() => _applying = true);
+      await fixing;
+      if (!mounted) return;
+      setState(() => _applying = false);
+      if (_image == null) return;
+    }
     final corners = List<Offset>.unmodifiable(_corners);
     final enhanced = _enhanceOn ? _enhancedBytes : null;
     final shape = _shape;
@@ -1191,9 +1215,26 @@ class _FrameCropViewState extends State<FrameCropView> {
       final source = [
         for (final c in corners) ZQuadMath.unrotatePoint(c, _turns),
       ];
+      final warper = widget.warper;
       final warp = widget.warp ??
-          (Uint8List b, List<Offset> c) => ZPerspectiveWarp.warpBytes(b, c,
-              aspectWH: aspectWH, ellipse: ellipse, outsideFill: fill);
+          (Uint8List b, List<Offset> c) async {
+            if (warper != null) {
+              try {
+                final out = await warper(ZFrameWarpRequest(
+                  bytes: b,
+                  corners: c,
+                  aspectWH: aspectWH,
+                  ellipse: ellipse,
+                  outsideFill: fill,
+                ));
+                if (out != null) return out;
+              } catch (_) {
+                // The built-in warp below takes it.
+              }
+            }
+            return ZPerspectiveWarp.warpBytes(b, c,
+                aspectWH: aspectWH, ellipse: ellipse, outsideFill: fill);
+          };
       final bytes = await warp(enhanced ?? widget.imageBytes, source);
       if (!mounted) return;
       widget.onContinue(result(bytes));
@@ -1232,11 +1273,10 @@ class _FrameCropViewState extends State<FrameCropView> {
             title: labels.title,
             cancelLabel: widget.cancelLabel,
             continueLabel: labels.continueLabel,
-            busy: _applying || _detecting || _enhancing,
+            busy: _applying || _detecting,
             onCancel: _applying ? null : widget.onCancel,
-            onContinue: _applying || _detecting || _enhancing || _image == null
-                ? null
-                : _continue,
+            onContinue:
+                _applying || _detecting || _image == null ? null : _continue,
           ),
           if (_issue != null && !_hintClosed)
             // Capped so the photo keeps its room on small phones with large
