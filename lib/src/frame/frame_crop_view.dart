@@ -27,7 +27,9 @@ const int kMaxFrameCandidates = 3;
 /// photo's estimated H : W and still be used as the exact size.
 const double kKnownSizeAspectTolerance = 0.12;
 
-/// What the frame step hands back to the editor.
+/// What the frame step hands back to the editor: the outline the user
+/// ended with and everything needed to reopen the step as it was left
+/// (see [ZImageEditor.initialFrameStates]).
 class FrameCropResult {
   /// The image to continue editing with, or null to keep the original
   /// unchanged (full photo, not turned, no enhancement).
@@ -129,6 +131,40 @@ class FrameCropResult {
     this.enhancedBytes,
     this.enhancerRan = false,
   });
+
+  /// This state without [outputBytes] (the straightened image): enough to
+  /// reopen the step with, e.g. for a host that keeps the state of
+  /// several photos in memory.
+  ///
+  /// [enhancedBytes] stays (a full-size encoded image once the one-tap fix
+  /// has run), so the step reopens with the fix in place. With
+  /// [dropEnhanced] it is left out too and the fix runs again on reopen:
+  /// the state is then small.
+  FrameCropResult withoutOutput({bool dropEnhanced = false}) =>
+      outputBytes == null && !(dropEnhanced && enhancedBytes != null)
+          ? this
+          : FrameCropResult(
+              shape: shape,
+              shapeOverrides: shapeOverrides,
+              photoIssue: photoIssue,
+              photoChecked: photoChecked,
+              hintClosed: hintClosed,
+              size: size,
+              anchorSize: anchorSize,
+              anchorCorners: anchorCorners,
+              anchorCandidate: anchorCandidate,
+              shownSize: shownSize,
+              outputBytes: null,
+              corners: corners,
+              candidates: candidates,
+              quarterTurns: quarterTurns,
+              detectionDone: detectionDone,
+              baseCandidate: baseCandidate,
+              edited: edited,
+              enhanceOn: enhanceOn,
+              enhancedBytes: dropEnhanced ? null : enhancedBytes,
+              enhancerRan: dropEnhanced ? false : enhancerRan,
+            );
 
   /// What the step saw (frame, mat, glass, shape), or null when the
   /// detector did not run or found no outline.
@@ -251,9 +287,22 @@ class FrameCropView extends StatefulWidget {
   /// Defaults to [ZPerspectiveWarp.warpBytes].
   final FrameWarpFunction? warp;
 
+  /// The host's faster straightening, tried first; what it does not take
+  /// (null, or an error) goes to [ZPerspectiveWarp.warpBytes].
+  final ZFrameWarper? warper;
+
   /// Colour outside a round / oval outline when the result can't keep
   /// transparency (e.g. the editor saves JPEG). Null: transparent.
   final Color? outsideFill;
+
+  /// Called with the step's state whenever it changes (an outline chosen
+  /// or dragged, a turn, Reset, a size, detection finishing), so a host
+  /// can reopen the step later as it was left, also when it is left
+  /// without Next. [FrameCropResult.outputBytes] is null in these.
+  final ValueChanged<FrameCropResult>? onChanged;
+
+  /// Space between the separator (the panel's top edge) and the chips.
+  static const double chipsTopGap = 20;
 
   const FrameCropView({
     super.key,
@@ -269,6 +318,7 @@ class FrameCropView extends StatefulWidget {
     this.enableMagnifyingGlass = true,
     this.previous,
     this.warp,
+    this.warper,
     this.sizeTools = false,
     this.knownSize,
     this.initialOutline,
@@ -277,6 +327,7 @@ class FrameCropView extends StatefulWidget {
     this.hintLabels = const ZPhotoHintLabels(),
     this.onRetake,
     this.outsideFill,
+    this.onChanged,
   });
 
   @override
@@ -311,6 +362,9 @@ class _FrameCropViewState extends State<FrameCropView> {
 
   // Enhancer: original and fixed versions are both kept for instant switching.
   bool _enhancing = false;
+
+  /// The running one-tap fix, for a Next pressed meanwhile.
+  Future<void>? _enhanceRun;
   bool _enhancerRan = false;
   Uint8List? _enhancedBytes;
   ui.Image? _enhancedImage;
@@ -344,6 +398,24 @@ class _FrameCropViewState extends State<FrameCropView> {
   bool _userTouched = false;
   int? _dragCorner;
   bool _applying = false;
+
+  /// Next was pressed while the one-tap fix runs and waits for it: Next
+  /// shows busy, everything else (Cancel above all) stays usable, since
+  /// nothing ends a fix that hangs.
+  bool _waitingForFix = false;
+
+  /// Set around a setState that changes nothing the host keeps (the busy
+  /// flags): no report for it (see [_reportChange]).
+  bool _silent = false;
+
+  void _setBusy(VoidCallback fn) {
+    _silent = true;
+    try {
+      setState(fn);
+    } finally {
+      _silent = false;
+    }
+  }
 
   /// Exact size (details, measured or confirmed), or a rough one given
   /// from outside (a [FrameCropView.knownSize] that is not exact: shown
@@ -476,7 +548,13 @@ class _FrameCropViewState extends State<FrameCropView> {
       _corners = List.of(previous.corners);
       _base = previous.baseCandidate;
       _edited = previous.edited;
-      _userTouched = true;
+      // A state from before detection finished in which the user changed
+      // nothing is a fresh start: the detector's outline applies.
+      _userTouched = previous.detectionDone ||
+          previous.edited ||
+          previous.quarterTurns != 0 ||
+          previous.baseCandidate != null ||
+          previous.shapeOverrides.isNotEmpty;
       _enhanceOn = previous.enhanceOn;
       if (previous.anchorSize != null && previous.anchorCorners != null) {
         _size = previous.anchorSize;
@@ -512,7 +590,7 @@ class _FrameCropViewState extends State<FrameCropView> {
       _enhancerRan = true;
       if (previous.enhancedBytes != null) {
         _enhancing = true;
-        _useEnhanced(previous.enhancedBytes!).whenComplete(() {
+        _enhanceRun = _useEnhanced(previous.enhancedBytes!).whenComplete(() {
           if (mounted) setState(() => _enhancing = false);
         });
       }
@@ -929,7 +1007,13 @@ class _FrameCropViewState extends State<FrameCropView> {
 
   void _closeHint() => setState(() => _hintClosed = true);
 
-  Future<void> _enhance() async {
+  Future<void> _enhance() {
+    final run = _runEnhance();
+    _enhanceRun = run;
+    return run;
+  }
+
+  Future<void> _runEnhance() async {
     setState(() => _enhancing = true);
     Uint8List? fixed;
     try {
@@ -1061,8 +1145,85 @@ class _FrameCropViewState extends State<FrameCropView> {
     });
   }
 
+  /// The step's state now, with [out] as the image to continue with.
+  FrameCropResult _snapshot(
+    Uint8List? out, {
+    required ZArtworkSize? exactSize,
+    required ZArtworkSize? shownSize,
+    required double? aspectWH,
+    required List<Offset> corners,
+    required ZFrameShape shape,
+  }) =>
+      FrameCropResult(
+        size: exactSize,
+        anchorSize: _sizeCorners == null ? null : _size,
+        anchorCorners:
+            _sizeCorners == null ? null : List.unmodifiable(_sizeCorners!),
+        anchorCandidate: _sizeCorners == null || _sizeBase == _manualShapeKey
+            ? null
+            : _sizeBase,
+        shownSize: shownSize,
+        outputAspectWH: out == null ? null : aspectWH,
+        outputBytes: out,
+        corners: corners,
+        quarterTurns: _turns,
+        baseCandidate: _base,
+        edited: _edited,
+        candidates: _candidates,
+        detectionDone: !_detecting,
+        enhanceOn: _enhanceOn,
+        enhancedBytes: _enhancedBytes,
+        enhancerRan: _enhancerRan,
+        photoIssue: _issue,
+        photoChecked: _photoChecked,
+        hintClosed: _hintClosed,
+        shape: shape,
+        shapeOverrides: Map.unmodifiable(_shapeOverrides),
+      );
+
+  /// Tells the host how the step stands (see [FrameCropView.onChanged]).
+  /// Not while a corner is dragged (reported when the drag ends), not
+  /// before the photo is shown, not for the busy flags ([_setBusy]), and
+  /// not while the detector still runs on a step the user has not
+  /// touched: such a state holds nothing to come back to, and reopened
+  /// with it the step would keep the full photo over the detector's
+  /// outline.
+  void _reportChange() {
+    final onChanged = widget.onChanged;
+    if (onChanged == null || _image == null || _dragCorner != null) return;
+    if (_silent || (_detecting && !_userTouched)) return;
+    onChanged(_snapshot(
+      null,
+      exactSize: _exactSize,
+      shownSize: widget.sizeTools ? _shownSize : null,
+      aspectWH: null,
+      corners: List.unmodifiable(_corners),
+      shape: _shape,
+    ));
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _reportChange();
+  }
+
   Future<void> _continue() async {
-    if (_applying || _detecting || _enhancing || _image == null) return;
+    if (_applying || _waitingForFix || _detecting || _image == null) return;
+    // Next during the one-tap fix: it waits for the fix here (Next shows
+    // busy), so the fix is in the result without holding the button back.
+    // Cancel and the tools stay usable meanwhile; what is on screen when
+    // the fix is done is what goes on.
+    final fixing = _enhanceRun;
+    if (_enhancing && fixing != null) {
+      _setBusy(() => _waitingForFix = true);
+      try {
+        await fixing;
+      } finally {
+        if (mounted) _setBusy(() => _waitingForFix = false);
+      }
+      if (!mounted || _image == null) return;
+    }
     final corners = List<Offset>.unmodifiable(_corners);
     final enhanced = _enhanceOn ? _enhancedBytes : null;
     final shape = _shape;
@@ -1073,47 +1234,46 @@ class _FrameCropViewState extends State<FrameCropView> {
     final shownSize = widget.sizeTools ? _shownSize : null;
     final aspectWH = aspectHW == null ? null : 1 / aspectHW;
     final fill = widget.outsideFill?.toARGB32();
-    FrameCropResult result(Uint8List? out) => FrameCropResult(
-          size: exactSize,
-          anchorSize: _sizeCorners == null ? null : _size,
-          anchorCorners:
-              _sizeCorners == null ? null : List.unmodifiable(_sizeCorners!),
-          anchorCandidate: _sizeCorners == null || _sizeBase == _manualShapeKey
-              ? null
-              : _sizeBase,
+    FrameCropResult result(Uint8List? out) => _snapshot(
+          out,
+          exactSize: exactSize,
           shownSize: shownSize,
-          outputAspectWH: out == null ? null : aspectWH,
-          outputBytes: out,
+          aspectWH: aspectWH,
           corners: corners,
-          quarterTurns: _turns,
-          baseCandidate: _base,
-          edited: _edited,
-          candidates: _candidates,
-          detectionDone: !_detecting,
-          enhanceOn: _enhanceOn,
-          enhancedBytes: _enhancedBytes,
-          enhancerRan: _enhancerRan,
-          photoIssue: _issue,
-          photoChecked: _photoChecked,
-          hintClosed: _hintClosed,
           shape: shape,
-          shapeOverrides: Map.unmodifiable(_shapeOverrides),
         );
 
     if (!ellipse && _turns == 0 && ZQuadMath.isFullImage(corners)) {
       widget.onContinue(result(enhanced));
       return;
     }
-    setState(() => _applying = true);
+    _setBusy(() => _applying = true);
     try {
       // Output order follows the screen; map the corners back into the
       // unturned image so the warp also applies the turn.
       final source = [
         for (final c in corners) ZQuadMath.unrotatePoint(c, _turns),
       ];
+      final warper = widget.warper;
       final warp = widget.warp ??
-          (Uint8List b, List<Offset> c) => ZPerspectiveWarp.warpBytes(b, c,
-              aspectWH: aspectWH, ellipse: ellipse, outsideFill: fill);
+          (Uint8List b, List<Offset> c) async {
+            if (warper != null) {
+              try {
+                final out = await warper(ZFrameWarpRequest(
+                  bytes: b,
+                  corners: c,
+                  aspectWH: aspectWH,
+                  ellipse: ellipse,
+                  outsideFill: fill,
+                ));
+                if (out != null) return out;
+              } catch (_) {
+                // The built-in warp below takes it.
+              }
+            }
+            return ZPerspectiveWarp.warpBytes(b, c,
+                aspectWH: aspectWH, ellipse: ellipse, outsideFill: fill);
+          };
       final bytes = await warp(enhanced ?? widget.imageBytes, source);
       if (!mounted) return;
       widget.onContinue(result(bytes));
@@ -1134,7 +1294,8 @@ class _FrameCropViewState extends State<FrameCropView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _applying = false);
+      // No report: the last one on Next is the one with the image.
+      if (mounted) _setBusy(() => _applying = false);
     }
   }
 
@@ -1152,11 +1313,12 @@ class _FrameCropViewState extends State<FrameCropView> {
             title: labels.title,
             cancelLabel: widget.cancelLabel,
             continueLabel: labels.continueLabel,
-            busy: _applying || _detecting || _enhancing,
+            busy: _applying || _waitingForFix || _detecting,
             onCancel: _applying ? null : widget.onCancel,
-            onContinue: _applying || _detecting || _enhancing || _image == null
-                ? null
-                : _continue,
+            onContinue:
+                _applying || _waitingForFix || _detecting || _image == null
+                    ? null
+                    : _continue,
           ),
           if (_issue != null && !_hintClosed)
             // Capped so the photo keeps its room on small phones with large
@@ -1184,11 +1346,18 @@ class _FrameCropViewState extends State<FrameCropView> {
             ),
           Expanded(child: _buildCanvas()),
           Container(
-            color: _theme.panelColor,
+            key: const Key('z_frame_panel'),
+            // The separator is the panel's top edge, with clear space on
+            // both sides: the size label ends well above it (see
+            // [FramePhotoLabelLayout]) and the chips start well below.
+            decoration: BoxDecoration(
+              color: _theme.panelColor,
+              border: Border(top: BorderSide(color: _theme.dividerColor)),
+            ),
             // No gap of its own at the bottom: the last row is Reset's
             // tap area (44 px, its text in the middle).
             padding: EdgeInsets.only(
-              top: 4,
+              top: FrameCropView.chipsTopGap,
               bottom: MediaQuery.paddingOf(context).bottom,
             ),
             child: Column(
@@ -1215,6 +1384,8 @@ class _FrameCropViewState extends State<FrameCropView> {
                 // one-line labels, so the row is a line lower.
                 FrameToolRow(
                   theme: _theme,
+                  // The separator sits above the chips instead.
+                  divider: false,
                   height: FrameToolRow.heightFor(_theme, labelLines: 1),
                   children: [
                     if (widget.onRetake != null)
@@ -1411,7 +1582,9 @@ class _FrameCropViewState extends State<FrameCropView> {
           math.max(
               0,
               canvas.height -
-                  (widget.sizeTools ? FramePhotoLabelLayout.reserved : 0)),
+                  (widget.sizeTools
+                      ? FramePhotoLabelLayout.reservedFor(canvas.height)
+                      : 0)),
         );
         final enhanceLabel = enhancer == null
             ? ''
@@ -1696,7 +1869,8 @@ class _HeaderLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_HeaderLayout oldDelegate) => false;
 }
 
-/// Row of [ZToolButton]s with a hairline above it.
+/// Row of [ZToolButton]s with a hairline above it (unless [divider] is
+/// off).
 class FrameToolRow extends StatelessWidget {
   final ZImageEditorTheme theme;
   final List<Widget> children;
@@ -1704,11 +1878,15 @@ class FrameToolRow extends StatelessWidget {
   /// 64 holds buttons with two-line labels.
   final double height;
 
+  /// The hairline above the row.
+  final bool divider;
+
   const FrameToolRow({
     super.key,
     required this.theme,
     required this.children,
     this.height = 64,
+    this.divider = true,
   });
 
   /// Height for buttons whose labels take [labelLines] lines.
@@ -1722,9 +1900,11 @@ class FrameToolRow extends StatelessWidget {
     return Container(
       height: height,
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
+      decoration: divider
+          ? BoxDecoration(
+              border: Border(top: BorderSide(color: theme.dividerColor)),
+            )
+          : null,
       child: Row(
         children: [for (final c in children) Expanded(child: c)],
       ),
@@ -1805,16 +1985,31 @@ class FramePhotoLabelLayout extends SingleChildLayoutDelegate {
   });
 
   /// From the canvas edge to the pill (10 px) at the sides, and to its tap
-  /// area above / below (the pill is 7 px inside it).
+  /// area above (the pill is 7 px inside it).
   static const double _marginX = 10;
   static const double _marginY = 3;
   static const double _gap = 4;
 
-  /// Canvas height taken by the bottom label at text scale 1.
+  /// From the bottom label's tap area down to the canvas edge (the
+  /// separator above the chips): the pill ends 26 px above it. On a
+  /// canvas lower than [roomyHeight] (a small phone with a hint showing)
+  /// the photo needs the room more: [_marginY] there.
+  static const double roomyBottomMargin = 19;
+  static const double roomyHeight = 240;
+
+  static double bottomMarginFor(double canvasHeight) =>
+      canvasHeight >= roomyHeight ? roomyBottomMargin : _marginY;
+
+  /// Canvas height the bottom label needs at least, at text scale 1.
   static const double reserved = _marginY + ZPhotoPill.minTapSize;
 
+  /// Canvas height taken by the bottom label on a canvas [canvasHeight]
+  /// high, at text scale 1.
+  static double reservedFor(double canvasHeight) =>
+      bottomMarginFor(canvasHeight) + ZPhotoPill.minTapSize;
+
   double _y(Size size, double height) =>
-      top ? _marginY : size.height - _marginY - height;
+      top ? _marginY : size.height - bottomMarginFor(size.height) - height;
 
   double _ideal(Size size, double width) =>
       top ? size.width - _marginX - width : (size.width - width) / 2;

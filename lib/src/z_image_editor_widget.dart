@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:z_image_editor/src/controller/image_editor_controller.dart';
 import 'package:z_image_editor/src/frame/artwork_size.dart';
 import 'package:z_image_editor/src/frame/frame_crop_view.dart';
+import 'package:z_image_editor/src/frame/perspective_warp.dart';
 import 'package:z_image_editor/src/frame/size_sheet.dart';
 import 'package:z_image_editor/src/frame/photo_hint_banner.dart';
 import 'package:z_image_editor/src/frame/photo_quality.dart';
@@ -118,6 +119,10 @@ class ZImageEditor extends StatefulWidget {
   /// frame step, on by default. Only used when the frame step is shown.
   final ZImageEnhancer? imageEnhancer;
 
+  /// The host's faster way to straighten the photo in the frame step (see
+  /// [ZFrameWarper]); null uses the built-in one.
+  final ZFrameWarper? frameWarper;
+
   /// Texts of the frame step.
   final ZFrameCropLabels frameCropLabels;
 
@@ -138,6 +143,28 @@ class ZImageEditor extends StatefulWidget {
   /// convex and clockwise, or smaller than 0.25 % of the image) are
   /// ignored. Not used when the step is reopened.
   final List<List<Offset>?>? initialFrameOutlines;
+
+  /// The frame step's state to start with, one per image (same order as
+  /// [imageFiles] / [imageBytesList]; a missing or null entry starts
+  /// fresh), as an earlier editor reported it through
+  /// [onFrameStateChanged] for the same image: the step opens as it was
+  /// left then (outline, chip, turn, size, shape), without detecting
+  /// again, and Reset returns to the detector's default. Wins over
+  /// [initialFrameOutlines] for that image.
+  final List<FrameCropResult?>? initialFrameStates;
+
+  /// Called with the frame step's state of image [index] whenever it
+  /// changes (an outline chosen or dragged, a turn, Reset, a size,
+  /// detection finishing; [FrameCropResult.outputBytes] is null in
+  /// these) and on Next (with the straightened image). A host that
+  /// closes the editor and opens it again on the same image passes the
+  /// last one as [initialFrameStates] to continue where the user was.
+  /// Nothing is reported while the detector still runs on a step the
+  /// user has not touched, and nothing after the report on Next.
+  /// [FrameCropResult.withoutOutput] drops the straightened image; with
+  /// `dropEnhanced: true` also the one-tap fix's full-size image (the fix
+  /// then runs again on reopen).
+  final void Function(int index, FrameCropResult state)? onFrameStateChanged;
 
   /// Show the artwork-size tools in the frame step: the Size button, red
   /// measurement lines (with [ZImageEditorTheme.showMeasurements]) and the
@@ -273,8 +300,11 @@ class ZImageEditor extends StatefulWidget {
     this.frameDetector,
     this.startWithFrameCrop,
     this.imageEnhancer,
+    this.frameWarper,
     this.frameCropLabels = const ZFrameCropLabels(),
     this.initialFrameOutlines,
+    this.initialFrameStates,
+    this.onFrameStateChanged,
     this.theme = const ZImageEditorTheme(),
     this.enableSizeTools = false,
     this.artworkSize,
@@ -403,6 +433,7 @@ class _ZImageEditorState extends State<ZImageEditor> {
   /// is disabled while Next applies, so Next never runs across a Cancel.
   void _onFrameContinue(FrameCropResult result) {
     final previous = _frameResults[_currentIndex];
+    widget.onFrameStateChanged?.call(_currentIndex, result);
     // What the user confirmed in the size sheet, whichever outline Next
     // was pressed on.
     final confirmed = [result.anchorSize, result.size]
@@ -522,6 +553,14 @@ class _ZImageEditorState extends State<ZImageEditor> {
     } else {
       if (widget.onSaveAll == null) {
         throw ArgumentError('ZImageEditor: onSaveAll is required on mobile.');
+      }
+    }
+
+    final states = widget.initialFrameStates;
+    if (states != null) {
+      for (var i = 0; i < states.length && i < _totalImages; i++) {
+        final state = states[i];
+        if (state != null) _frameResults[i] = state;
       }
     }
 
@@ -773,6 +812,7 @@ class _ZImageEditorState extends State<ZImageEditor> {
           imageBytes: bytes,
           detector: widget.frameDetector,
           enhancer: widget.imageEnhancer,
+          warper: widget.frameWarper,
           labels: widget.frameCropLabels,
           theme: widget.theme,
           cancelLabel: _frameCancelLabel,
@@ -791,6 +831,9 @@ class _ZImageEditorState extends State<ZImageEditor> {
               : null,
           onCancel: _frameCancel,
           onContinue: _onFrameContinue,
+          onChanged: widget.onFrameStateChanged == null
+              ? null
+              : (state) => widget.onFrameStateChanged!(_currentIndex, state),
         );
       },
     );

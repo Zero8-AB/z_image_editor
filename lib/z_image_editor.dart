@@ -5,6 +5,7 @@ export 'src/z_image_editor_widget.dart' show ZImageEditor;
 
 // Perspective "frame" step: detector interface, labels, quad math and warp
 export 'src/frame/frame_detector.dart';
+export 'src/frame/frame_crop_view.dart' show FrameCropResult;
 export 'src/theme/z_image_editor_theme.dart';
 export 'src/frame/quad_math.dart';
 export 'src/frame/rect_aspect.dart';

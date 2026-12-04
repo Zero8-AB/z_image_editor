@@ -74,6 +74,23 @@ void main() {
       expect(classify('blurry'), ZPhotoIssue.blurry);
     });
 
+    test('a slightly soft photo is not "blurry"; a clearly blurred one is', () {
+      ZPhotoMetrics m(double variance, double p995) => ZPhotoMetrics(
+          meanLuma: 110,
+          p95Luma: 200,
+          glareFraction: 0,
+          laplacianVariance: variance,
+          laplacianP995: p995);
+      // A little soft: low light or a lens a bit out of focus.
+      expect(ZPhotoQuality.isBlurry(m(58, 42)), isFalse);
+      expect(ZPhotoQuality.isBlurry(m(40, 30)), isFalse);
+      // Clearly blurred.
+      expect(ZPhotoQuality.isBlurry(m(12, 18)), isTrue);
+      expect(ZPhotoQuality.isBlurry(m(4, 9)), isTrue);
+      // A strong edge anywhere means it is not blurred.
+      expect(ZPhotoQuality.isBlurry(m(12, 60)), isFalse);
+    });
+
     test('too dark (and not also called blurry)', () {
       final m = measure('dark');
       expect(ZPhotoQuality.isTooDark(m), isTrue);

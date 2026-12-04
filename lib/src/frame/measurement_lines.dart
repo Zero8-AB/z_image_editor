@@ -9,6 +9,10 @@ import '../theme/z_image_editor_theme.dart';
 /// one underneath (width). "≈ 50 cm" for an estimate, "50 cm" when confirmed
 /// or measured. Both stay inside
 /// [bounds] (the canvas), moving inwards when the outline reaches its edge.
+///
+/// With [heightOnLeft] the height is drawn to the left of the outline,
+/// unless there is no room for it there: then it is on the right as usual,
+/// so it is never pushed onto the picture for the side's sake.
 class FrameMeasurementLines extends StatelessWidget {
   final ZImageEditorTheme theme;
 
@@ -20,6 +24,10 @@ class FrameMeasurementLines extends StatelessWidget {
   final String heightLabel;
   final String widthLabel;
 
+  /// Whether the height goes to the left of the outline when there is
+  /// room (see the class comment).
+  final bool heightOnLeft;
+
   const FrameMeasurementLines({
     super.key,
     required this.theme,
@@ -27,18 +35,33 @@ class FrameMeasurementLines extends StatelessWidget {
     required this.bounds,
     required this.heightLabel,
     required this.widthLabel,
+    this.heightOnLeft = false,
   });
 
   static const double _thickness = 26;
 
   /// Where the height line and its label are drawn for [outline] inside
   /// [bounds].
-  static Rect heightLineArea(Rect outline, Size bounds) => Rect.fromLTWH(
-        math.max(0, math.min(outline.right + 7, bounds.width - _thickness)),
+  static Rect heightLineArea(
+    Rect outline,
+    Size bounds, {
+    bool heightOnLeft = false,
+  }) =>
+      Rect.fromLTWH(
+        _heightLineLeft(outline, bounds, heightOnLeft),
         outline.top,
         _thickness,
         math.max(0, outline.height),
       );
+
+  /// The left edge of the height line's area: beside the outline on the
+  /// chosen side; on the right (moved inwards at the edge of [bounds])
+  /// when the left has no room.
+  static double _heightLineLeft(Rect outline, Size bounds, bool onLeft) {
+    final left = outline.left - 7 - _thickness;
+    if (onLeft && left >= 0) return left;
+    return math.max(0, math.min(outline.right + 7, bounds.width - _thickness));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +73,7 @@ class FrameMeasurementLines extends StatelessWidget {
       color: theme.textColor,
       decoration: TextDecoration.none,
     );
-    final vx = math.min(outline.right + 7, bounds.width - _thickness);
+    final vx = _heightLineLeft(outline, bounds, heightOnLeft);
     final hy = math.min(outline.bottom + 11, bounds.height - _thickness);
     Widget pill(String text, {required bool vertical, required Key key}) {
       final label = Container(
