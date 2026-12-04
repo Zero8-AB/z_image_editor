@@ -67,4 +67,58 @@ void main() {
     final label = tester.getRect(find.byKey(const Key('z_frame_width_label')));
     expect(label.width, lessThanOrEqualTo(40.5));
   });
+
+  group('the height on the left', () {
+    Future<Rect> heightLine(WidgetTester tester, Rect outline) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Stack(children: [
+          Positioned.fill(
+            child: FrameMeasurementLines(
+              theme: const ZImageEditorTheme(),
+              outline: outline,
+              bounds: const Size(360, 640),
+              heightLabel: '≈ 100 cm',
+              widthLabel: '≈ 70 cm',
+              heightOnLeft: true,
+            ),
+          ),
+        ]),
+      ));
+      expect(tester.takeException(), isNull);
+      return tester.getRect(find.byKey(const Key('z_frame_height_label')));
+    }
+
+    testWidgets('with room: left of the outline', (tester) async {
+      const outline = Rect.fromLTWH(60, 100, 240, 300);
+      final label = await heightLine(tester, outline);
+      expect(label.right, lessThanOrEqualTo(outline.left));
+      expect(label.left, greaterThanOrEqualTo(0));
+      expect(
+        FrameMeasurementLines.heightLineArea(
+          outline,
+          const Size(360, 640),
+          heightOnLeft: true,
+        ).right,
+        lessThan(outline.left),
+      );
+    });
+
+    testWidgets('without room on the left: on the right, as without it',
+        (tester) async {
+      const outline = Rect.fromLTWH(10, 100, 240, 300);
+      final label = await heightLine(tester, outline);
+      expect(label.left, greaterThanOrEqualTo(outline.right));
+      expect(
+        FrameMeasurementLines.heightLineArea(
+          outline,
+          const Size(360, 640),
+          heightOnLeft: true,
+        ),
+        FrameMeasurementLines.heightLineArea(outline, const Size(360, 640)),
+      );
+    });
+  });
 }
