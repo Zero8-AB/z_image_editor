@@ -245,4 +245,46 @@ void main() {
     expect(small.outputBytes, isNull);
     expect(small.enhancerRan, isTrue, reason: 'nothing to run again for');
   });
+
+  testWidgets(
+      'the host pops the step while Next waits for the fix: that Next '
+      'does not go on during the pop animation', (tester) async {
+    final fix = _SlowEnhancer();
+    FrameCropResult? result;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(
+        navigatorKey: nav,
+        home: const SizedBox(),
+      ));
+      nav.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => FrameCropView(
+          imageBytes: testPng(),
+          detector: _Detector(),
+          enhancer: fix,
+          onCancel: () {},
+          onContinue: (r) => result = r,
+          warp: (b, c) async => Uint8List.fromList([1, 2, 3]),
+        ),
+      ));
+      for (var i = 0; i < 30; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('z_frame_continue')));
+    await tester.pump();
+    nav.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(FrameCropView), findsOneWidget,
+        reason: 'still mounted during the pop animation');
+    fix.completer.complete(null);
+    await settleAsync(tester, 8);
+    expect(result, isNull);
+  });
 }
