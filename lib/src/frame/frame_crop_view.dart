@@ -139,7 +139,9 @@ class FrameCropResult {
   /// [enhancedBytes] stays (a full-size encoded image once the one-tap fix
   /// has run), so the step reopens with the fix in place. With
   /// [dropEnhanced] it is left out too and the fix runs again on reopen:
-  /// the state is then small.
+  /// the state is then small. A fix that ran and gave no image (it found
+  /// nothing to do, or it failed) stays "ran" and is not tried again on
+  /// reopen.
   FrameCropResult withoutOutput({bool dropEnhanced = false}) =>
       outputBytes == null && !(dropEnhanced && enhancedBytes != null)
           ? this
@@ -1242,6 +1244,9 @@ class _FrameCropViewState extends State<FrameCropView> {
         if (mounted) _setBusy(() => _waitingForFix = false);
       }
       if (!mounted || _image == null || left != _left) return;
+      // The host popped the step itself meanwhile (system back, a swipe):
+      // it is still mounted during the pop animation, but left.
+      if (ModalRoute.of(context)?.isActive == false) return;
     }
     final corners = List<Offset>.unmodifiable(_corners);
     final enhanced = _enhanceOn ? _enhancedBytes : null;
