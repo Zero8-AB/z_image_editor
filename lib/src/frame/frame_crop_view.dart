@@ -969,10 +969,12 @@ class _FrameCropViewState extends State<FrameCropView> {
     return '≈ ${s.hwText} cm${l.sizeCheckSuffix}';
   }
 
-  /// The estimate without "· Check", for where the label is short of room.
+  /// For where the label is short of room: the estimate without "· Check",
+  /// or the short unknown-size label.
   String? get _sizeShortLabel {
     final s = _shownSize;
-    return s == null || s.isExact ? null : '≈ ${s.hwText} cm';
+    if (s == null) return widget.labels.sizeUnknownShortLabel;
+    return s.isExact ? null : '≈ ${s.hwText} cm';
   }
 
   Future<void> _openSizeSheet() async {

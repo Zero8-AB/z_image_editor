@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:z_image_editor/src/frame/frame_crop_view.dart';
 import 'package:z_image_editor/src/theme/themed_controls.dart';
@@ -36,6 +37,7 @@ Future<void> pumpStep(
   ZFrameCropLabels labels = const ZFrameCropLabels(),
   int w = 300,
   int h = 400,
+  ZArtworkSize? knownSize,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -57,6 +59,7 @@ Future<void> pumpStep(
         sizeTools: sizeTools,
         enhancer: enhancer,
         onRetake: onRetake,
+        knownSize: knownSize,
         onCancel: () {},
         onContinue: (_) {},
         warp: (b, c) async => Uint8List.fromList([1]),
@@ -224,6 +227,50 @@ void main() {
       }
       // Accessibility still gets all of it.
       expect(tester.getSemantics(find.byKey(sizeKey)).label, pill.label);
+    });
+
+    group('size unknown', () {
+      // Short, so it fits in the test font (each letter as wide as it is
+      // high), where the long label does not.
+      const labels = ZFrameCropLabels(
+        sizeUnknownLabel: 'Size unknown · Add',
+        sizeUnknownShortLabel: 'Add',
+      );
+      String shown(WidgetTester t) => t
+          .widget<Text>(find.descendant(
+              of: find.byKey(sizeKey), matching: find.byType(Text)))
+          .data!;
+
+      testWidgets('short of room between the handles: the short label, '
+          'not cut', (tester) async {
+        // A tall painting photographed on a phone: the outline's bottom
+        // handles are left and right of the label, about 150 px apart.
+        await pumpStep(tester,
+            w: 300,
+            h: 600,
+            labels: labels,
+            knownSize: ZArtworkSize.unknown,
+            detector: FakeDetector([rect('With frame', 0.04)]));
+        expect(tester.widget<ZPhotoPill>(find.byKey(sizeKey)).label,
+            'Size unknown · Add');
+        expect(shown(tester), 'Add');
+        final text = tester.renderObject<RenderParagraph>(find.descendant(
+            of: find.byKey(sizeKey), matching: find.byType(RichText)));
+        expect(text.didExceedMaxLines, isFalse);
+        final tap = rectOf(tester, sizeKey);
+        for (final h in handleRects(tester)) {
+          expect(tap.overlaps(h), isFalse);
+        }
+        // Accessibility still gets all of it.
+        expect(tester.getSemantics(find.byKey(sizeKey)).label,
+            'Size unknown · Add');
+      });
+
+      testWidgets('with room: the whole label', (tester) async {
+        await pumpStep(tester,
+            labels: labels, knownSize: ZArtworkSize.unknown);
+        expect(shown(tester), 'Size unknown · Add');
+      });
     });
 
     testWidgets('not shown without sizeTools', (tester) async {
