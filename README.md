@@ -398,6 +398,10 @@ sheet (height × width × depth, common sizes, depth quick picks).
   one side fills in the other), and `onArtworkSize` reports nothing until
   the user confirms a size. Without it (`null`) the shape's "≈" guess is
   shown as before.
+  Where the label is short of room (between the outline's bottom handles
+  on a tall photo) it reads `ZFrameCropLabels.sizeUnknownShortLabel`
+  ("Size") instead. A host that sets its own `sizeUnknownLabel` (another
+  text or language) should set `sizeUnknownShortLabel` too.
 - Nested outlines fit each other: only one outline gets its size from the
   common sizes (the detector's outermost, e.g. "With frame"); the outlines
   inside it are measured against it on the straightened plane
