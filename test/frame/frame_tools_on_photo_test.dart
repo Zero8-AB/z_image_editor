@@ -241,7 +241,8 @@ void main() {
               of: find.byKey(sizeKey), matching: find.byType(Text)))
           .data!;
 
-      testWidgets('short of room between the handles: the short label, '
+      testWidgets(
+          'short of room between the handles: the short label, '
           'not cut', (tester) async {
         // A tall painting photographed on a phone: the outline's bottom
         // handles are left and right of the label, about 150 px apart.
@@ -267,8 +268,7 @@ void main() {
       });
 
       testWidgets('with room: the whole label', (tester) async {
-        await pumpStep(tester,
-            labels: labels, knownSize: ZArtworkSize.unknown);
+        await pumpStep(tester, labels: labels, knownSize: ZArtworkSize.unknown);
         expect(shown(tester), 'Size unknown · Add');
       });
     });
