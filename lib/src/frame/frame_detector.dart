@@ -248,6 +248,10 @@ class ZFrameCropLabels {
   /// guessed (`ZArtworkSize.unknown` as the known size).
   final String sizeUnknownLabel;
 
+  /// [sizeUnknownLabel] where the label is short of room, e.g. between the
+  /// outline's bottom handles on a tall photo, so it is not cut with "…".
+  final String sizeUnknownShortLabel;
+
   /// Shape label when the outline is round / oval / a rectangle (the
   /// rectangle text only appears after "Wrong?" changed a round shape).
   final String roundFoundLabel;
@@ -282,6 +286,7 @@ class ZFrameCropLabels {
     this.manualHint = 'Drag the corners to the edges you want to keep.',
     this.sizeCheckSuffix = ' · Check',
     this.sizeUnknownLabel = 'Size · Check',
+    this.sizeUnknownShortLabel = 'Size',
     this.roundFoundLabel = 'Round frame found',
     this.ovalFoundLabel = 'Oval frame found',
     this.rectangleShapeLabel = 'Rectangle',
